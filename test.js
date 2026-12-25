@@ -45,13 +45,11 @@ assert.strictEqual(buildClusterQueue(clusterActive, { rainChancePct: 20, rainMm:
 assert.strictEqual(buildClusterQueue(clusterPlots, { rainChancePct: 85, rainMm: 24 }).needsQueue.length, 0);
 
 // --- Pricing & Business Model Tests (16-24) ---
-const komEko = calculatePackage('komunitas', 'ekonomis');
 const komMed = calculatePackage('komunitas', 'medium');
 const komPro = calculatePackage('komunitas', 'pro');
 const manMed = calculatePackage('mandiri', 'medium');
 
-// 19. Tier ordering: Ekonomis < Medium < Pro
-assert.ok(komEko.bom.totalIotCogs < komMed.bom.totalIotCogs);
+// 19. Tier ordering: Medium (Rekomendasi) < Pro (Tahan lama)
 assert.ok(komMed.bom.totalIotCogs < komPro.bom.totalIotCogs);
 
 // 20. Komunitas medium BOM (harga pasar eceran RI 2026): Rp12,495,000 IoT + 4,750,000 Pipa + 1,500,000 Pasang = Rp18,745,000
@@ -61,18 +59,12 @@ assert.strictEqual(komMed.bom.totalWithPipeAndInstall, 18745000);
 
 // 21. Komunitas lebih hemat per sawah daripada Mandiri (shared 4G Gateway & Flow Meter)
 assert.ok(komMed.bom.iotCogsPerPlot < manMed.bom.iotCogsPerPlot);
-assert.ok(komMed.sewa.monthlyPerPlot < manMed.sewa.monthlyPerPlot);
 assert.ok(komMed.beli.aiMonthlyPerPlot < manMed.beli.aiMonthlyPerPlot);
 
-// 22. Beli Putus tetap punya langganan AI bulanan > 0 dan lebih murah dalam 3 tahun dibanding sewa penuh
-assert.ok(komMed.beli.aiMonthlyTotal > 0);
-assert.ok(komMed.beli.threeYearTotal < komMed.sewa.threeYearTotal);
-
-// 23. Sewa Penuh jauh lebih ringan biaya awalnya (aktivasi) dibanding Beli Putus
-assert.ok(komMed.sewa.activation < komMed.beli.upfrontTotal);
-
-// 24. Payback sewa komunitas medium positif & masuk akal (10-24 bulan)
-assert.ok(komMed.sewa.paybackMonths > 10 && komMed.sewa.paybackMonths < 24);
+// 22. Model 100% Beli Putus + Langganan AI: harga jual Rp17.120.000, AI bulanan Rp325.000, kontribusi 3 tahun positif
+assert.strictEqual(komMed.beli.upfrontTotal, 17120000);
+assert.strictEqual(komMed.beli.aiMonthlyTotal, 325000);
+assert.ok(komMed.beli.cashflow.threeYearNet > 0);
 
 // --- Bahasa awam (25-30) ---
 assert.strictEqual(Copy.describeWater(-2), '2 cm di bawah permukaan tanah');
@@ -89,15 +81,15 @@ const custom8 = calculatePackage('komunitas', 'medium', { plots: 8, pipeMeters: 
 assert.strictEqual(custom8.scale.plots, 8);
 assert.strictEqual(custom8.split.farmers, 16);
 assert.strictEqual(custom8.split.farmerPipeTotal, 0);
-assert.strictEqual(custom8.split.sewaMonthlyPerFarmer, Math.round(custom8.sewa.monthlyTotal / 16));
+assert.strictEqual(custom8.split.beliMonthlyPerFarmer, Math.round(custom8.beli.aiMonthlyTotal / 16));
 
 // Total seluruh lineItems BOM harus sama persis dengan totalWithPipeAndInstall
 const sumLineItems = custom8.lineItems.reduce((acc, item) => acc + item.subtotal, 0);
 assert.strictEqual(sumLineItems, custom8.bom.totalWithPipeAndInstall);
 
 // Ekspor TSV ke Excel mengandung header dan total
-const tsv = toSpreadsheetTsv(custom8, 'sewa');
-assert.ok(tsv.includes('Total Investasi Fisik') && tsv.includes('Balik Modal Alat'));
+const tsv = toSpreadsheetTsv(custom8);
+assert.ok(tsv.includes('Total Investasi Fisik') && tsv.includes('Beli Putus Perangkat'));
 
 // --- Ukuran tiap petak custom & skala sensor petak besar (41-52) ---
 assert.deepStrictEqual(calcPlotHardware(2000), { nodes: 1, soilProbes: 1, waterTubes: 1, valves: 1 });
@@ -117,7 +109,7 @@ assert.strictEqual(mixedPkg.scale.pipeMeters, 95);
 assert.strictEqual(mixedPkg.scale.totalAreaM2, 8900);
 assert.strictEqual(mixedPkg.scale.totalNodes, 4);      // 1 + 2 + 1
 assert.strictEqual(mixedPkg.scale.totalSoilProbes, 5); // 1 + 3 + 1
-assert.ok(mixedPkg.split.perPlotShares[1].sewaMonthly > mixedPkg.split.perPlotShares[2].sewaMonthly);
+assert.ok(mixedPkg.split.perPlotShares[1].beliUpfront > mixedPkg.split.perPlotShares[2].beliUpfront);
 assert.strictEqual(mixedPkg.lineItems.reduce((a, b) => a + b.subtotal, 0), mixedPkg.bom.totalWithPipeAndInstall);
 
 // Format minus rupiah benar (-Rp...)
@@ -139,4 +131,4 @@ assert.strictEqual(fullCycleQueue.needsQueue[0].plotId, 'p3');
 assert.strictEqual(evaluateIrrigation({ ...basePlot, stageId: 'vegetatif', soilType: 'berpasir', paddyWaterCm: -11, soilMoisture: 58 }, { rainChancePct: 10, rainMm: 0 }).action, 'IRRIGATE');
 assert.strictEqual(evaluateIrrigation({ ...basePlot, stageId: 'vegetatif', soilType: 'lempung', paddyWaterCm: -11, soilMoisture: 58 }, { rainChancePct: 10, rainMm: 0 }).action, 'HOLD');
 
-console.log('ALL 58 ASSERTIONS PASSED');
+console.log('ALL 55 ASSERTIONS PASSED');

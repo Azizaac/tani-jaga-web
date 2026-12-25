@@ -197,7 +197,7 @@
       <div class="plan-wrap">
         <div class="plan-steps">
           <h1 class="plan-title">Hitung biaya pemasangan</h1>
-          <p class="plan-lead">Jawab 3 pertanyaan. Angka di samping langsung berubah.</p>
+          <p class="plan-lead">Jawab 2 pertanyaan. Beli putus perangkat (milik sendiri/BUMDes) + langganan Agen AI bulanan.</p>
 
           <fieldset class="q">
             <legend><span class="q-num">1</span>Sawah siapa yang mau dipasang?</legend>
@@ -249,42 +249,18 @@
 
           <fieldset class="q">
             <legend><span class="q-num">2</span>Pilih kualitas alat</legend>
-            <div class="choices choices-3">
-              <label class="choice">
-                <input type="radio" name="tier" value="ekonomis">
-                <span class="choice-title">Hemat</span>
-                <span class="choice-desc">Untuk uji coba. Umur alat 3–6 bulan.</span>
-                <span class="choice-price" id="hint-ekonomis"></span>
-              </label>
+            <div class="choices">
               <label class="choice">
                 <input type="radio" name="tier" value="medium">
                 <span class="choice-title">Rekomendasi</span>
-                <span class="choice-desc">Tahan lumpur dan panas. Umur alat 2–3 tahun.</span>
+                <span class="choice-desc">Tahan lumpur dan panas. Umur alat 2–3 tahun, garansi 1 tahun.</span>
                 <span class="choice-price" id="hint-medium"></span>
               </label>
               <label class="choice">
                 <input type="radio" name="tier" value="pro">
                 <span class="choice-title">Tahan lama</span>
-                <span class="choice-desc">Sensor industri RS485 tahan rendam lumpur. Umur alat 3–5 tahun.</span>
+                <span class="choice-desc">Sensor industri RS485 tahan rendam lumpur. Umur 3–5 tahun, garansi 1 tahun.</span>
                 <span class="choice-price" id="hint-pro"></span>
-              </label>
-            </div>
-          </fieldset>
-
-          <fieldset class="q">
-            <legend><span class="q-num">3</span>Mau bayar dengan cara apa?</legend>
-            <div class="choices">
-              <label class="choice">
-                <input type="radio" name="pay" value="sewa">
-                <span class="choice-title">Sewa alat</span>
-                <span class="choice-desc">Tidak perlu beli alat. Bayar bulanan, perbaikan ditanggung TaniJaga.</span>
-                <span class="choice-price" id="hint-sewa"></span>
-              </label>
-              <label class="choice">
-                <input type="radio" name="pay" value="beli">
-                <span class="choice-title">Beli alat + langganan AI</span>
-                <span class="choice-desc">Alat jadi milik sendiri. Langganan AI bulanannya lebih ringan.</span>
-                <span class="choice-price" id="hint-beli"></span>
               </label>
             </div>
           </fieldset>
@@ -303,14 +279,35 @@
             <div class="tier-notes" id="tier-notes"></div>
             <p class="more-lead" id="biz-note"></p>
           </details>
+
+          <details class="more more-card">
+            <summary>Aturan garansi 1 tahun &amp; layanan purnajual</summary>
+            <div class="tier-notes">
+              <div>
+                <h3>Ditanggung garansi (tukar unit ≤ 3 hari)</h3>
+                <ul class="list">
+                  <li><strong>12 bulan:</strong> cacat pabrik atau kerusakan wajar elektronik (ESP32, LoRa, Gateway 4G, SCC, baterai LiFePO4 turun di bawah 70%), boks IP65 bocor salah rakit, serta katup kuningan dan ultrasonik A02YYUW macet pada pemakaian normal.</li>
+                  <li><strong>6 bulan:</strong> probe tanah analog SEN0193 (komponen habis pakai di tanah asam/salin; ganti berbayar murah Rp200.000/petak atau <em>upgrade</em> RS485 IP68).</li>
+                  <li>Selama menunggu penggantian unit, pengairan tetap berjalan lewat stop kran <em>bypass</em> manual PVC 1&quot;.</li>
+                </ul>
+              </div>
+              <div>
+                <h3>Tidak ditanggung &amp; pasca-garansi</h3>
+                <ul class="list">
+                  <li><strong>Tidak ditanggung:</strong> rusak tercangkul/tertabrak traktor, banjir melebihi tiang boks, petir langsung, pencurian/vandalisme, atau katup/<em>flow sensor</em> rusak karena saringan <em>screen filter</em> 2&quot; tidak dibersihkan.</li>
+                  <li><strong>Pasca-garansi (Tahun 2+):</strong> pelanggan aktif langganan Agen AI mendapat diskon suku cadang 15% dan cek kalibrasi gratis 1× per musim oleh kader teknisi desa.</li>
+                </ul>
+              </div>
+            </div>
+          </details>
         </div>
 
         <aside class="result" aria-live="polite">
           <h2>Perkiraan biaya</h2>
           <p class="result-sum" id="r-sum"></p>
           <div class="r-big">
-            <div class="r-row"><span>Bayar di awal</span><strong id="r-upfront"></strong></div>
-            <div class="r-row"><span>Lalu tiap bulan</span><strong id="r-monthly"></strong></div>
+            <div class="r-row"><span>Beli alat &amp; pasang (sekali)</span><strong id="r-upfront"></strong></div>
+            <div class="r-row"><span>Langganan AI tiap bulan</span><strong id="r-monthly"></strong></div>
             <p class="r-sub" id="r-perplot"></p>
           </div>
           <div class="split-box" id="r-split-box">

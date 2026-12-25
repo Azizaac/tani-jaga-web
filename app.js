@@ -12,7 +12,7 @@ const STAGE_PLAIN = {
   prapanen: 'Jelang panen (96–115 HST)',
 };
 
-const TIER_PLAIN = { ekonomis: 'Hemat', medium: 'Rekomendasi', pro: 'Tahan lama' };
+const TIER_PLAIN = { medium: 'Rekomendasi', pro: 'Tahan lama' };
 
 const BLOCKED_NOTES = {
   HOLD_HARVEST: 'Sawah sedang dikeringkan supaya padi matang merata.',
@@ -90,7 +90,7 @@ function nowStr() {
   return new Date().toTimeString().slice(0, 5);
 }
 
-function createState(scale = 'komunitas', sensorTier = 'medium', pay = 'sewa', custom) {
+function createState(scale = 'komunitas', sensorTier = 'medium', custom) {
   const defaultSpecs = (scale === 'mandiri' ? PRESET_SPECS.mandiri : PRESET_SPECS.mixed).map((s) => ({ ...s }));
   const plotSpecs = (custom && custom.plotSpecs && custom.plotSpecs.length) ? custom.plotSpecs.map((s) => ({ ...s })) : defaultSpecs;
   const sponsorPipe = Boolean(custom && custom.sponsorPipe);
@@ -100,7 +100,6 @@ function createState(scale = 'komunitas', sensorTier = 'medium', pay = 'sewa', c
     view: 'field',
     scale: plots.length === 1 ? 'mandiri' : 'komunitas',
     sensorTier,
-    pay,
     custom: { plotSpecs, sponsorPipe, splitMode },
     activePlotId: plots.length > 1 ? 'sawah2' : 'sawah1',
     weather: { condition: 'cerah berawan', rainChancePct: 20, rainMm: 1, windKmh: 9 },
@@ -413,23 +412,6 @@ function renderField() {
 }
 
 // ---------- Render halaman biaya ----------
-function payFigures(pkg, pay) {
-  if (pay === 'sewa') {
-    return {
-      upfront: pkg.sewa.activation,
-      monthly: pkg.sewa.monthlyTotal,
-      perPlot: pkg.sewa.monthlyPerPlot,
-      threeYear: pkg.sewa.threeYearTotal,
-    };
-  }
-  return {
-    upfront: pkg.beli.upfrontTotal,
-    monthly: pkg.beli.aiMonthlyTotal,
-    perPlot: pkg.beli.aiMonthlyPerPlot,
-    threeYear: pkg.beli.threeYearTotal,
-  };
-}
-
 function syncPlotsFromCustomSpecs() {
   const specs = state.custom.plotSpecs;
   const oldByIndex = state.plots;
@@ -548,27 +530,22 @@ function renderPlotSpecEditor(pkg) {
 function renderPlan() {
   document.querySelectorAll('input[name="scale"]').forEach((r) => (r.checked = r.value === state.scale));
   document.querySelectorAll('input[name="tier"]').forEach((r) => (r.checked = r.value === state.sensorTier));
-  document.querySelectorAll('input[name="pay"]').forEach((r) => (r.checked = r.value === state.pay));
 
   const pkg = calculatePackage(state.scale, state.sensorTier, state.custom);
   renderPlotSpecEditor(pkg);
 
   // Petunjuk harga pada tiap pilihan
   ['mandiri', 'komunitas'].forEach((s) => {
-    const f = payFigures(calculatePackage(s, state.sensorTier), state.pay);
-    $('hint-' + s).textContent = '±' + Copy.rupiah(f.perPlot) + ' per petak/bulan';
+    const p = calculatePackage(s, state.sensorTier);
+    $('hint-' + s).textContent = 'Langganan AI ±' + Copy.rupiah(p.beli.aiMonthlyPerPlot) + ' per petak/bulan';
   });
-  ['ekonomis', 'medium', 'pro'].forEach((t) => {
+  ['medium', 'pro'].forEach((t) => {
     const p = calculatePackage(state.scale, t, state.custom);
     $('hint-' + t).textContent = 'Alat ±' + Copy.rupiah(p.bom.iotCogsPerPlot) + ' per petak';
   });
-  ['sewa', 'beli'].forEach((p) => {
-    const f = payFigures(pkg, p);
-    $('hint-' + p).textContent = 'Awal ' + Copy.rupiah(f.upfront) + ' · ' + Copy.rupiah(f.monthly) + '/bulan';
-  });
 
-  // Hasil utama
-  const f = payFigures(pkg, state.pay);
+  // Hasil utama (100% Beli Putus + Langganan Agen AI)
+  const b = pkg.beli;
   const n = pkg.scale.plots;
   els.rSum.textContent =
     (n === 1
@@ -576,11 +553,10 @@ function renderPlan() {
       : 'Kelompok tani · ' + n + ' petak · ' + pkg.scale.totalAreaM2.toLocaleString('id-ID') + ' m² (' + pkg.scale.pipeMeters + ' m pipa)') +
     ' · alat ' +
     TIER_PLAIN[state.sensorTier].toLowerCase() +
-    ' · ' +
-    (state.pay === 'sewa' ? 'sewa' : 'beli + AI');
-  els.rUpfront.textContent = Copy.rupiah(f.upfront);
-  els.rMonthly.textContent = Copy.rupiah(f.monthly);
-  els.rPerplot.textContent = n > 1 ? 'Rata-rata ' + Copy.rupiah(f.perPlot) + ' per petak per bulan' : '';
+    ' · beli putus + AI';
+  els.rUpfront.textContent = Copy.rupiah(b.upfrontTotal);
+  els.rMonthly.textContent = Copy.rupiah(b.aiMonthlyTotal);
+  els.rPerplot.textContent = n > 1 ? 'Rata-rata ' + Copy.rupiah(b.aiMonthlyPerPlot) + ' per petak/bulan (' + Copy.rupiah(b.aiMonthlyPerPlot * 4) + '/musim 4 bln)' : 'Setara ' + Copy.rupiah(b.aiSeasonalTotal) + ' per musim (4 bulan)';
 
   // Pembagian per petak / pemilik
   const sp = pkg.split;
@@ -593,8 +569,6 @@ function renderPlan() {
     ...sp.perPlotShares.map((s) => {
       const row = document.createElement('div');
       row.className = 'share-item';
-      const mo = state.pay === 'sewa' ? s.sewaMonthly : s.beliMonthly;
-      const up = state.pay === 'sewa' ? s.sewaUpfront : s.beliUpfront;
       const left = document.createElement('div');
       left.className = 'share-left';
       const nameEl = document.createElement('strong');
@@ -606,9 +580,9 @@ function renderPlan() {
       const right = document.createElement('div');
       right.className = 'share-right';
       const moEl = document.createElement('strong');
-      moEl.textContent = Copy.rupiah(mo) + '/bln';
+      moEl.textContent = Copy.rupiah(s.beliMonthly) + '/bln';
       const upEl = document.createElement('span');
-      upEl.textContent = 'Awal ' + Copy.rupiah(up);
+      upEl.textContent = 'Alat ' + Copy.rupiah(s.beliUpfront);
       right.append(moEl, upEl);
 
       row.append(left, right);
@@ -618,38 +592,19 @@ function renderPlan() {
 
   els.rPipeLabel.textContent = sp.sponsorPipe ? 'Pipa PVC (ditanggung Desa / BUMDes)' : 'Pipa PVC (sekali, milik sendiri)';
   els.rPipe.textContent = Copy.rupiah(pkg.bom.pipeCost);
-  els.r3y.textContent = Copy.rupiah(f.threeYear);
+  els.r3y.textContent = Copy.rupiah(b.threeYearTotal);
 
-  fillList(
-    els.rIncluded,
-    state.pay === 'sewa'
-      ? [
-          'Alat sensor dan keran otomatis tenaga surya (tetap milik TaniJaga)',
-          'Saran AI pengairan Safe AWD 5 fase di HP',
-          'Internet 4G untuk alat',
-          'Perbaikan dan ganti alat rusak wajar',
-          'Penyetelan ulang alat tiap musim tanam',
-        ]
-      : [
-          'Alat jadi milik sendiri atau kelompok',
-          'Garansi alat 1 tahun',
-          'Langganan saran AI pengairan Safe AWD 5 fase',
-          'Internet 4G untuk alat dan data cuaca',
-        ]
-  );
+  fillList(els.rIncluded, [
+    'Alat sensor, katup otomatis, dan panel surya jadi milik sendiri/BUMDes',
+    'Garansi 1 tahun cacat alat & elektronik (tukar unit ≤ 3 hari; probe tanah garansi 6 bln)',
+    'Langganan saran AI pengairan Safe AWD 5 fase + pelatihan awal petani',
+    'Internet 4G M2M untuk alat, prakiraan cuaca, & diskon suku cadang 15% pasca-garansi',
+  ]);
 
-  const other = state.pay === 'sewa' ? 'beli' : 'sewa';
-  const o = payFigures(pkg, other);
   els.rCompare.textContent =
-    'Kalau pilih ' +
-    (other === 'sewa' ? 'sewa' : 'beli alat') +
-    ': awal ' +
-    Copy.rupiah(o.upfront) +
-    ', lalu ' +
-    Copy.rupiah(o.monthly) +
-    '/bulan. Total 3 tahun ' +
-    Copy.rupiah(o.threeYear) +
-    '.';
+    'Pembelian perangkat dapat didanai melalui BUMDes, Dana Desa ketahanan pangan, CSR, atau patungan kelompok tani, lalu petani cukup membayar langganan AI ' +
+    Copy.rupiah(b.aiMonthlyPerPlot) +
+    '/petak/bulan.';
 
   // Rincian BOM lengkap per item untuk tim finance
   const thead = '<thead><tr><th>Komponen &amp; Spesifikasi</th><th>Qty</th><th>Satuan</th><th>Subtotal</th></tr></thead>';
@@ -692,20 +647,20 @@ function renderPlan() {
   els.bomTable.innerHTML = thead;
   els.bomTable.appendChild(body);
 
-  // Ringkasan Finance 3 Tahun
-  const ob = pkg.sewa.opexBreakdown;
-  const cf = state.pay === 'sewa' ? pkg.sewa.cashflow : pkg.beli.cashflow;
+  // Ringkasan Finance 3 Tahun (Beli Putus + Langganan AI)
+  const ob = pkg.beli.opexBreakdown;
+  const cf = pkg.beli.cashflow;
   const finCards = [
     ['Modal IoT TaniJaga (COGS)', Copy.rupiah(pkg.bom.totalIotCogs), 'Grosir OEM (-20%): ' + Copy.rupiah(pkg.bom.iotCogsWholesale)],
     [
-      'OPEX Langsung / Bulan (Sewa)',
-      Copy.rupiah(pkg.sewa.monthlyOpexTaniJaga),
-      'AI/Cloud ' + Copy.rupiah(ob.aiCloud) + ' · SIM 4G ' + Copy.rupiah(ob.sim4g) + ' · Rawat ' + Copy.rupiah(ob.maintenance),
+      'OPEX AI & SIM 4G / Bulan',
+      Copy.rupiah(pkg.beli.monthlyOpexAi),
+      'AI/Cloud ' + Copy.rupiah(ob.aiCloud) + ' · SIM 4G ' + Copy.rupiah(ob.sim4g) + ' · Dukungan ' + Copy.rupiah(ob.support),
     ],
     [
-      state.pay === 'sewa' ? 'Balik Modal Alat (Sewa)' : 'Margin Jual Hardware (+25%)',
-      state.pay === 'sewa' ? '~' + pkg.sewa.paybackMonths + ' bulan' : Copy.rupiah(pkg.beli.hardwarePrice - pkg.bom.totalIotCogs),
-      state.pay === 'sewa' ? 'Kontribusi bersih per bulan ' + Copy.rupiah(pkg.sewa.monthlyTotal - pkg.sewa.monthlyOpexTaniJaga) : 'Ditambah langganan AI ' + Copy.rupiah(pkg.beli.aiMonthlyTotal) + '/bln',
+      'Margin Jual Hardware (+25%)',
+      Copy.rupiah(pkg.beli.hardwarePrice - pkg.bom.totalIotCogs),
+      'Cadangan garansi 5%: ' + Copy.rupiah(pkg.beli.warrantyReserve) + ' · AI ' + Copy.rupiah(pkg.beli.aiMonthlyTotal) + '/bln',
     ],
     [
       'Kontribusi Bersih 3 Tahun',
@@ -850,8 +805,8 @@ document.querySelectorAll('[data-sim]').forEach((btn) => {
     const kind = btn.dataset.sim;
     if (kind === 'reset') {
       stopTimer();
-      const keep = { scale: state.scale, tier: state.sensorTier, pay: state.pay, custom: { ...state.custom } };
-      state = createState(keep.scale, keep.tier, keep.pay, keep.custom);
+      const keep = { scale: state.scale, tier: state.sensorTier, custom: { ...state.custom } };
+      state = createState(keep.scale, keep.tier, keep.custom);
       closeDemo();
       render();
       scene3d.setCameraPreset('overview', state);
@@ -994,7 +949,7 @@ els.btnLegend.addEventListener('click', () => {
 function loadPresetSpecs(presetKey) {
   stopTimer();
   const specs = (PRESET_SPECS[presetKey] || PRESET_SPECS.mixed).map((s) => ({ ...s }));
-  state = createState(specs.length === 1 ? 'mandiri' : 'komunitas', state.sensorTier, state.pay, {
+  state = createState(specs.length === 1 ? 'mandiri' : 'komunitas', state.sensorTier, {
     plotSpecs: specs,
     sponsorPipe: state.custom.sponsorPipe,
     splitMode: state.custom.splitMode,
@@ -1034,7 +989,7 @@ els.cfgSponsorPipe.addEventListener('change', () => {
 
 $('btn-copy-excel').addEventListener('click', async () => {
   const pkg = calculatePackage(state.scale, state.sensorTier, state.custom);
-  const tsv = toSpreadsheetTsv(pkg, state.pay);
+  const tsv = toSpreadsheetTsv(pkg);
   try {
     await navigator.clipboard.writeText(tsv);
     toast('Tabel disalin — tinggal tempel (Ctrl+V) di Excel / Sheets');
@@ -1046,12 +1001,6 @@ $('btn-copy-excel').addEventListener('click', async () => {
 document.querySelectorAll('input[name="tier"]').forEach((r) =>
   r.addEventListener('change', () => {
     state.sensorTier = r.value;
-    render();
-  })
-);
-document.querySelectorAll('input[name="pay"]').forEach((r) =>
-  r.addEventListener('change', () => {
-    state.pay = r.value;
     render();
   })
 );
