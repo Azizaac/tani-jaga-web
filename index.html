@@ -4,8 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#1d6b3a">
-  <meta name="description" content="TaniJaga: irigasi pintar pipa sawah padi tenaga surya Safe AWD dan kalkulator biaya kelompok tani.">
-  <title>TaniJaga — Pantau Sawah &amp; Hitung Biaya</title>
+  <meta name="description" content="TaniJaga: konsol irigasi pintar Padi Sawah Safe AWD tenaga surya berbasis kolaborasi manusia-AI untuk petani dan kelompok tani P3A.">
+  <title>TaniJaga — Konsol Irigasi Padi Sawah</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d6b3a'/%3E%3Cpath d='M16 6c-4.5 5.4-7 9-7 12.6a7 7 0 0 0 14 0C23 15 20.5 11.4 16 6z' fill='%23e4f2e8'/%3E%3Cpath d='M16 11v13' stroke='%231d6b3a' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -19,75 +21,76 @@
     <header class="topbar">
       <div class="brand">
         <span class="brand-name">TaniJaga</span>
-        <span class="brand-tag">Irigasi pintar untuk sawah padi</span>
+        <span class="live-badge" id="live-badge"><span class="live-dot" aria-hidden="true"></span><span id="live-badge-text">Gateway 4G Aktif · P3A Sukoharjo</span></span>
       </div>
       <nav class="tabs" aria-label="Halaman">
         <button type="button" class="tab" id="tab-field" aria-pressed="true">Pantau sawah</button>
+        <button type="button" class="tab" id="tab-report" aria-pressed="false">Laporan</button>
         <button type="button" class="tab" id="tab-plan" aria-pressed="false">Hitung biaya</button>
       </nav>
       <div class="topbar-right">
-        <span class="weather" id="weather-chip">Cuaca: cerah berawan · peluang hujan 20%</span>
-        <button type="button" class="btn btn-outline" id="btn-demo" aria-expanded="false" aria-controls="demo-panel">Coba skenario</button>
+        <span class="weather" id="weather-chip">Solo Raya: cerah berawan · peluang hujan 20%</span>
+        <button type="button" class="btn btn-outline" id="btn-demo" aria-expanded="false" aria-controls="demo-panel">Simulasi</button>
       </div>
     </header>
 
-    <!-- Panel skenario demo -->
+    <!-- Panel uji kondisi lapangan -->
     <div class="demo-panel" id="demo-panel" role="dialog" aria-labelledby="demo-title" hidden>
       <div class="demo-head">
         <div>
-          <h2 id="demo-title">Coba skenario</h2>
-          <p>Pilih kejadian untuk <strong id="demo-target">Sawah 2</strong>, lalu lihat saran AI berubah.</p>
+          <h2 id="demo-title">Uji kondisi lapangan</h2>
+          <p>Simulasikan perubahan sensor pada <strong id="demo-target">Sawah 2</strong> untuk memeriksa respons agen AI.</p>
         </div>
         <button type="button" class="btn btn-text" id="btn-demo-close">Tutup</button>
       </div>
       <div class="demo-list">
         <button type="button" class="demo-item" data-sim="dry"><strong>Sawah kekeringan</strong><span>Air turun jauh di bawah tanah, cuaca panas.</span></button>
-        <button type="button" class="demo-item" data-sim="rain"><strong>Akan hujan deras</strong><span>Ramalan cuaca: hujan lebat dalam 12 jam.</span></button>
+        <button type="button" class="demo-item" data-sim="rain"><strong>Akan hujan deras</strong><span>Prakiraan cuaca: hujan lebat dalam 12 jam.</span></button>
         <button type="button" class="demo-item" data-sim="flood"><strong>Air terlalu banyak</strong><span>Genangan naik 9 cm di atas tanah.</span></button>
-        <button type="button" class="demo-item" data-sim="leak"><strong>Pipa bocor</strong><span>Air mengalir padahal keran tertutup.</span></button>
-        <button type="button" class="demo-item" data-sim="pump"><strong>Pompa mati</strong><span>Keran terbuka tapi air tidak keluar.</span></button>
+        <button type="button" class="demo-item" data-sim="leak"><strong>Pipa bocor</strong><span>Aliran terbaca padahal semua katup tertutup.</span></button>
+        <button type="button" class="demo-item" data-sim="pump"><strong>Pompa mati</strong><span>Katup terbuka tetapi air tidak mengalir.</span></button>
       </div>
       <details class="demo-manual">
-        <summary>Atur angka sendiri</summary>
+        <summary>Atur angka sensor manual</summary>
         <div class="slider-list">
           <label class="slider" for="slider-water">
-            <span class="slider-head"><span>Tinggi air sawah</span><output id="out-water">-2 cm</output></span>
-            <input id="slider-water" type="range" min="-20" max="10" step="1" value="-2">
+            <span class="slider-head"><span>Tinggi air sawah</span><output id="out-water">0 cm</output></span>
+            <input id="slider-water" type="range" min="-20" max="10" step="1" value="0">
           </label>
           <label class="slider" for="slider-moisture">
-            <span class="slider-head"><span>Kelembapan tanah</span><output id="out-moisture">64%</output></span>
-            <input id="slider-moisture" type="range" min="20" max="95" step="1" value="64">
+            <span class="slider-head"><span>Kelembapan tanah</span><output id="out-moisture">74%</output></span>
+            <input id="slider-moisture" type="range" min="20" max="95" step="1" value="74">
           </label>
           <label class="slider" for="slider-rain">
-            <span class="slider-head"><span>Peluang hujan</span><output id="out-rain">20%</output></span>
+            <span class="slider-head"><span>Peluang hujan 12 jam</span><output id="out-rain">20%</output></span>
             <input id="slider-rain" type="range" min="0" max="100" step="5" value="20">
           </label>
           <label class="slider" for="select-stage">
-            <span class="slider-head"><span>Umur padi (siklus penuh)</span></span>
+            <span class="slider-head"><span>Fase tanam padi (siklus 0–115 HST)</span></span>
             <select id="select-stage">
-              <option value="awaltanam">Awal tanam / bibit (0–14 HST · jaga +3 cm)</option>
-              <option value="vegetatif">Vegetatif / anakan (15–50 HST · AWD -15 cm)</option>
-              <option value="pembungaan">Bunting &amp; berbunga (51–75 HST · wajib genang)</option>
-              <option value="generatif">Pengisian bulir (76–95 HST · macak-macak 0 cm)</option>
-              <option value="prapanen">Pra-panen (96–115 HST · keringkan)</option>
+              <option value="awaltanam">Awal Tanam / Bibit (0–14 HST · jaga +1 s.d. +3 cm)</option>
+              <option value="vegetatif">Vegetatif / Anakan (15–50 HST · Safe AWD -15 cm)</option>
+              <option value="pembungaan">Bunting &amp; Berbunga (51–75 HST · wajib tergenang tipis)</option>
+              <option value="generatif">Pengisian Bulir (76–95 HST · jaga macak-macak 0 cm)</option>
+              <option value="prapanen">Pra-Panen / Pengeringan (96–115 HST · tahan air)</option>
             </select>
           </label>
           <label class="slider" for="select-soil">
             <span class="slider-head"><span>Jenis tanah sawah</span></span>
             <select id="select-soil">
               <option value="lempung">Lempung / liat (AWD -15 cm)</option>
-              <option value="berpasir">Agak berpasir (AWD -10 cm)</option>
+              <option value="berpasir">Agak berpasir (AWD lebih aman -10 cm)</option>
             </select>
           </label>
         </div>
       </details>
-      <button type="button" class="btn btn-text demo-reset" data-sim="reset">Mulai ulang dari awal</button>
+      <button type="button" class="btn btn-text demo-reset" data-sim="reset">Pulihkan data awal</button>
     </div>
 
     <!-- HALAMAN 1: PANTAU SAWAH -->
     <main class="view-field" id="view-field">
       <div class="field-main">
-        <section class="stage" aria-label="Gambar 3D sawah dan pipa">
+        <section class="stage" aria-label="Peta 3D sawah padi dan jalur pipa">
           <div class="canvas-mount" id="canvas-3d"></div>
           <div class="cam-group" role="group" aria-label="Sudut pandang">
             <button type="button" class="cam-btn" data-cam="overview">Lihat semua</button>
@@ -97,7 +100,7 @@
           </div>
           <div class="sensor-legend" id="sensor-legend" aria-label="Keterangan warna sensor di gambar 3D">
             <span><i class="lg-dot" style="background:#10b981;"></i>Sensor tanah</span>
-            <span><i class="lg-dot" style="background:#0ea5e9;"></i>Tabung air</span>
+            <span><i class="lg-dot" style="background:#0ea5e9;"></i>Tabung air AWD</span>
             <span><i class="lg-dot" style="background:#c89b3c;"></i>Katup &amp; aliran</span>
             <span><i class="lg-dot" style="background:#153459;"></i>Panel surya &amp; LoRa</span>
           </div>
@@ -109,9 +112,9 @@
       <aside class="panel" aria-label="Detail sawah terpilih">
         <div class="guide" id="guide">
           <ol>
-            <li>Pilih sawah di bawah gambar.</li>
-            <li>Baca saran dari AI.</li>
-            <li>Tekan <strong>Airi sekarang</strong> kalau setuju.</li>
+            <li>Pilih petak sawah di bawah peta.</li>
+            <li>Tinjau rekomendasi dari agen AI.</li>
+            <li>Tekan <strong>Airi sekarang</strong> bila sudah sesuai.</li>
           </ol>
           <button type="button" class="btn btn-text" id="btn-guide-close">Mengerti</button>
         </div>
@@ -119,44 +122,49 @@
         <header class="plot-head">
           <div>
             <h1 class="plot-name" id="p-name">Sawah 2</h1>
-            <p class="plot-stage" id="p-stage">Fase pengisian bulir</p>
+            <p class="plot-stage" id="p-stage">Berbunga (Kritis) · 51–75 HST</p>
           </div>
           <span class="status" id="p-status"><span class="dot" aria-hidden="true"></span><span id="p-status-text">Perlu air</span></span>
         </header>
 
-        <p class="headline" id="p-headline" aria-live="polite">Sawah 2 perlu diairi sekitar 10 menit.</p>
+        <p class="headline" id="p-headline" aria-live="polite">Sawah 2 perlu diairi sekitar 6 menit.</p>
 
         <dl class="facts">
           <div class="fact">
             <dt>Air sawah</dt>
-            <dd id="f-water">2 cm di bawah permukaan tanah</dd>
-            <dd class="fact-sub" id="f-water-sub">Batas aman: pas di permukaan tanah</dd>
+            <dd id="f-water">Pas di permukaan tanah</dd>
+            <dd class="fact-sub" id="f-water-sub">Batas aman: tergenang 1 cm di atas tanah</dd>
           </div>
           <div class="fact">
             <dt>Tanah</dt>
-            <dd id="f-soil">Agak kering (64%)</dd>
+            <dd id="f-soil">Lembap (74%)</dd>
           </div>
           <div class="fact">
             <dt>Aliran pipa</dt>
             <dd id="f-flow">Tidak mengalir</dd>
           </div>
+          <div class="fact">
+            <dt>Perangkat</dt>
+            <dd id="f-device">Baterai surya 88% · LoRa baik</dd>
+            <dd class="fact-sub" id="f-device-sub">Bypass manual siap · Sinkron baru saja</dd>
+          </div>
         </dl>
 
-        <section class="action" aria-label="Tindakan">
+        <section class="action" aria-label="Tindakan pengairan">
           <div class="run-box" id="run-box" hidden>
             <p class="run-title">Air sedang mengalir</p>
             <div class="progress" aria-hidden="true"><div class="progress-bar" id="run-bar"></div></div>
             <p class="run-text" id="run-text"></p>
-            <p class="run-demo">Mode demo: 1 detik ≈ 1 menit.</p>
+            <p class="run-demo">Pemantauan aliran aktif · katup menutup otomatis saat target tercapai.</p>
             <button type="button" class="btn btn-danger btn-lg btn-block" id="btn-stop">Hentikan air</button>
           </div>
 
           <div class="ctrl-box" id="ctrl-box">
             <div class="ctrl-row">
               <div class="stepper" id="stepper" role="group" aria-label="Lama pengairan">
-                <button type="button" class="step-btn" id="dur-minus" aria-label="Kurangi 1 menit">−</button>
-                <span class="step-val"><strong id="dur-val">10</strong> menit</span>
-                <button type="button" class="step-btn" id="dur-plus" aria-label="Tambah 1 menit">+</button>
+                <button type="button" class="step-btn" id="dur-minus" aria-label="Kurangi durasi">−</button>
+                <span class="step-val"><strong id="dur-val">13 jam 53 mnt</strong></span>
+                <button type="button" class="step-btn" id="dur-plus" aria-label="Tambah durasi">+</button>
               </div>
               <button type="button" class="btn btn-primary btn-lg" id="btn-water">Airi sekarang</button>
               <button type="button" class="btn btn-danger btn-lg" id="btn-fix" hidden>Sudah diperbaiki</button>
@@ -164,7 +172,7 @@
             <p class="ctrl-note" id="ctrl-note" hidden></p>
             <button type="button" class="btn btn-text" id="btn-skip">Jangan sekarang</button>
             <div class="skip-box" id="skip-box" hidden>
-              <p>Kenapa tidak diairi? Jawabanmu membantu AI belajar.</p>
+              <p>Alasan penundaan dicatat agar rekomendasi AI makin sesuai kondisi petak.</p>
               <div class="skip-chips">
                 <button type="button" class="chip" data-reason="Sudah diairi manual">Sudah diairi manual</button>
                 <button type="button" class="chip" data-reason="Dapat air dari petak sebelah">Dapat air dari petak sebelah</button>
@@ -177,11 +185,48 @@
         <details class="more">
           <summary>Kenapa AI menyarankan ini?</summary>
           <p class="more-lead" id="why-conf">AI yakin 93%. Keputusan akhir tetap di tangan petani.</p>
+          <p class="guardrail-note">Pagar aturan Safe AWD deterministik aktif · katup tidak pernah terbuka tanpa izin petani.</p>
           <ul class="list" id="why-list"></ul>
         </details>
 
         <details class="more">
+          <summary>Atur petak &amp; bypass</summary>
+          <div class="petak-ctrl">
+            <label class="slider" for="petak-stage">
+              <span class="slider-head"><span>Fase tanam padi (0–115 HST)</span></span>
+              <select id="petak-stage">
+                <option value="awaltanam">Awal Tanam / Bibit (0–14 HST)</option>
+                <option value="vegetatif">Vegetatif / Anakan (15–50 HST · AWD -15 cm)</option>
+                <option value="pembungaan">Bunting &amp; Berbunga (51–75 HST · Kritis)</option>
+                <option value="generatif">Pengisian Bulir (76–95 HST · 0 cm)</option>
+                <option value="prapanen">Pra-Panen / Pengeringan (96–115 HST)</option>
+              </select>
+            </label>
+            <label class="slider" for="petak-soil">
+              <span class="slider-head"><span>Jenis tanah petak</span></span>
+              <select id="petak-soil">
+                <option value="lempung">Lempung / liat (AWD -15 cm)</option>
+                <option value="berpasir">Agak berpasir (AWD -10 cm)</option>
+              </select>
+            </label>
+            <label class="sponsor-check bypass-check" for="petak-bypass">
+              <input type="checkbox" id="petak-bypass">
+              <span>Aktifkan bypass manual (keran fisik PVC 1&quot;)</span>
+            </label>
+            <div class="fault-row">
+              <span>Lapor kendala fisik:</span>
+              <button type="button" class="chip" data-fault="leak">Pipa bocor</button>
+              <button type="button" class="chip" data-fault="pump">Pompa mati</button>
+            </div>
+          </div>
+        </details>
+
+        <details class="more">
           <summary>Riwayat</summary>
+          <div class="log-head">
+            <span>Audit persetujuan petani &amp; agen AI</span>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-export-log">Unduh log (CSV)</button>
+          </div>
           <ul class="log" id="log-list"></ul>
         </details>
 
@@ -192,12 +237,75 @@
       </aside>
     </main>
 
-    <!-- HALAMAN 2: HITUNG BIAYA -->
+    <!-- HALAMAN 2: LAPORAN MUSIM & DAMPAK -->
+    <section class="view-report" id="view-report" hidden>
+      <div class="report-wrap">
+        <header class="report-head">
+          <div>
+            <h1 class="plan-title">Laporan musim &amp; dampak klaster</h1>
+            <p class="report-sub" id="rep-sub">Rekap hemat air Safe AWD, biaya pompa, tingkat persetujuan petani, dan audit kolaborasi manusia–AI.</p>
+          </div>
+          <div class="report-actions">
+            <label class="anon-check" for="toggle-anon">
+              <input type="checkbox" id="toggle-anon">
+              <span>Anonimkan nama (UU PDP)</span>
+            </label>
+            <button type="button" class="btn btn-outline" id="btn-export-report-csv">Unduh log audit (CSV)</button>
+          </div>
+        </header>
+
+        <p class="notice-bar">
+          <strong>Status data (Pra-Pilot Fisik):</strong> Angka musim memakai profil uji <em>Safe AWD</em> IRRI yang diperbarui langsung oleh setiap aksi persetujuan, penundaan, dan aliran air di sesi ini. Prakiraan cuaca Solo Raya terhubung <em>live</em>.
+        </p>
+
+        <section aria-label="Indikator keberhasilan dan dampak">
+          <div class="kpi-grid" id="rep-kpi-grid"></div>
+        </section>
+
+        <section class="report-card" aria-label="Rekap per petak">
+          <div class="report-card-head">
+            <h2>Rekap kondisi &amp; aliran per petak</h2>
+            <span class="report-pill" id="rep-privacy-pill">Data identitas aktif (internal P3A)</span>
+          </div>
+          <div class="table-scroll">
+            <table class="bom" id="rep-plot-table"></table>
+          </div>
+        </section>
+
+        <section class="report-card" aria-label="Kontrol dan pagar keamanan manusia-AI">
+          <h2>Kontrol &amp; pagar keamanan Manusia–AI</h2>
+          <div class="guardrail-grid">
+            <div class="guardrail-item">
+              <strong>Pagar agronomi deterministik</strong>
+              <p>Aturan 5 fase <em>Safe AWD</em> IRRI dan koreksi tanah berpasir berjalan lokal, independen dari gangguan API LLM.</p>
+            </div>
+            <div class="guardrail-item">
+              <strong>Otoritas manusia &amp; bypass fisik</strong>
+              <p>Katup dilarang terbuka tanpa persetujuan petani. Tersedia tombol henti darurat dan stop kran <em>bypass</em> PVC 1&quot; di tiap petak.</p>
+            </div>
+            <div class="guardrail-item">
+              <strong>Privasi data (UU PDP No. 27/2022)</strong>
+              <p>Identitas pemilik dapat dianonimkan otomatis saat berbagi data lintas petak maupun saat ekspor log audit CSV.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="report-card" aria-label="Log audit kolaborasi manusia-AI">
+          <div class="report-card-head">
+            <h2>Log audit kolaborasi Manusia–AI</h2>
+            <span class="report-pill" id="rep-log-count">0 catatan</span>
+          </div>
+          <ul class="log report-log" id="rep-log-list"></ul>
+        </section>
+      </div>
+    </section>
+
+    <!-- HALAMAN 3: HITUNG BIAYA -->
     <section class="view-plan" id="view-plan" hidden>
       <div class="plan-wrap">
         <div class="plan-steps">
           <h1 class="plan-title">Hitung biaya pemasangan</h1>
-          <p class="plan-lead">Jawab 2 pertanyaan. Beli putus perangkat (milik sendiri/BUMDes) + langganan Agen AI bulanan.</p>
+          <p class="plan-lead">Jawab 2 pertanyaan untuk estimasi biaya perangkat Padi Sawah Safe AWD tenaga surya dan langganan agen AI.</p>
 
           <fieldset class="q">
             <legend><span class="q-num">1</span>Sawah siapa yang mau dipasang?</legend>
@@ -205,13 +313,13 @@
               <label class="choice">
                 <input type="radio" name="scale" value="mandiri">
                 <span class="choice-title">Sawah sendiri</span>
-                <span class="choice-desc">1 petak. Alat terhubung internet sendiri.</span>
+                <span class="choice-desc">1 petak sawah padi. Perangkat terhubung internet 4G mandiri.</span>
                 <span class="choice-price" id="hint-mandiri"></span>
               </label>
               <label class="choice">
                 <input type="radio" name="scale" value="komunitas">
-                <span class="choice-title">Kelompok tani</span>
-                <span class="choice-desc">Beberapa petak berbagi 1 pipa dan 1 alat internet. Lebih murah per petak.</span>
+                <span class="choice-title">Kelompok tani (P3A)</span>
+                <span class="choice-desc">Beberapa petak berbagi 1 pipa induk dan 1 Gateway 4G. Lebih hemat per petak.</span>
                 <span class="choice-price" id="hint-komunitas"></span>
               </label>
             </div>
@@ -253,13 +361,13 @@
               <label class="choice">
                 <input type="radio" name="tier" value="medium">
                 <span class="choice-title">Rekomendasi</span>
-                <span class="choice-desc">Tahan lumpur dan panas. Umur alat 2–3 tahun, garansi 1 tahun.</span>
+                <span class="choice-desc">Tahan lumpur dan panas sawah. Umur alat 2–3 tahun, garansi 1 tahun.</span>
                 <span class="choice-price" id="hint-medium"></span>
               </label>
               <label class="choice">
                 <input type="radio" name="tier" value="pro">
                 <span class="choice-title">Tahan lama</span>
-                <span class="choice-desc">Sensor industri RS485 tahan rendam lumpur. Umur 3–5 tahun, garansi 1 tahun.</span>
+                <span class="choice-desc">Sensor industri RS485 IP68 tahan rendam lumpur. Umur 3–5 tahun, garansi 1 tahun.</span>
                 <span class="choice-price" id="hint-pro"></span>
               </label>
             </div>
@@ -319,7 +427,7 @@
           <h3>Sudah termasuk</h3>
           <ul class="list" id="r-included"></ul>
           <p class="r-compare" id="r-compare"></p>
-          <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-to-field">Lihat simulasinya di sawah</button>
+          <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-to-field">Buka konsol pantau sawah</button>
           <p class="r-foot">Perkiraan harga eceran 2026. Harga grosir pabrik bisa ~20% lebih rendah.</p>
         </aside>
       </div>

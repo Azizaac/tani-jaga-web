@@ -87,7 +87,7 @@ p {
 
 .brand {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
 }
 
@@ -98,9 +98,25 @@ p {
   color: var(--green);
 }
 
-.brand-tag {
-  font-size: 0.85rem;
-  color: var(--muted);
+.live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--green);
+  background: var(--green-soft);
+  border-radius: 999px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  flex: none;
 }
 
 .tabs {
@@ -165,6 +181,11 @@ p {
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.btn-sm {
+  padding: 5px 10px;
+  font-size: 0.8rem;
 }
 
 .btn-lg {
@@ -371,27 +392,6 @@ p {
   height: 9px;
   border-radius: 50%;
   flex: none;
-}
-
-.rope-box {
-  margin-top: 6px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 10px 12px;
-}
-
-.rope-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
-
-.rope-sub {
-  font-size: 0.8rem;
-  color: var(--muted);
-  margin-top: 2px;
 }
 
 .stage-hint {
@@ -606,7 +606,12 @@ p {
   width: 100%;
 }
 
-.ctrl-row .btn-lg {
+.ctrl-row .btn-sm {
+  padding: 5px 10px;
+  font-size: 0.8rem;
+}
+
+.btn-lg {
   flex: 1;
   min-width: 150px;
 }
@@ -642,14 +647,16 @@ p {
 }
 
 .step-val {
-  min-width: 82px;
+  min-width: 112px;
+  padding: 0 4px;
   text-align: center;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .step-val strong {
-  font-size: 1.1rem;
+  font-size: 0.98rem;
 }
 
 .ctrl-note {
@@ -752,6 +759,35 @@ p {
   margin-bottom: 8px;
 }
 
+.guardrail-note {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--green);
+  background: var(--green-soft);
+  border-radius: 7px;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+}
+
+.petak-ctrl {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bypass-check {
+  margin-top: 2px;
+}
+
+.fault-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
 .list {
   margin: 0;
   padding-left: 18px;
@@ -762,53 +798,6 @@ p {
   margin-top: 5px;
 }
 
-/* Hama */
-.pest {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  border-top: 1px solid var(--line);
-  padding-top: 16px;
-}
-
-.pest-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 4px;
-}
-
-.pest-head h2 {
-  font-size: 1.1rem;
-  font-weight: 800;
-}
-
-.pest-title {
-  font-weight: 700;
-}
-
-.pest-tip {
-  font-size: 0.9rem;
-  color: var(--muted);
-}
-
-.pest .more {
-  margin-top: 6px;
-}
-
-.report {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 0.9rem;
-}
-
-.report label {
-  font-weight: 600;
-}
-
-.report select,
-.report input,
 .slider select {
   padding: 9px 10px;
   border: 1px solid var(--line-strong);
@@ -816,8 +805,14 @@ p {
   background: var(--surface);
 }
 
-.report .btn {
-  margin-top: 4px;
+.log-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 0.82rem;
+  color: var(--muted);
 }
 
 .log {
@@ -947,6 +942,173 @@ p {
   align-self: flex-start;
 }
 
+/* ---------- Halaman laporan musim & dampak ---------- */
+.view-report {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 28px 20px 48px;
+}
+
+.report-wrap {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.report-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px 20px;
+}
+
+.report-sub {
+  color: var(--muted);
+  font-size: 0.92rem;
+  margin-top: 4px;
+}
+
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.anon-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+
+.anon-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--green);
+}
+
+.notice-bar {
+  font-size: 0.85rem;
+  color: var(--ink);
+  background: var(--water-soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.kpi-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kpi-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.kpi-val {
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--green);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-target {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.report-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.report-card h2 {
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.report-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.report-pill {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--green);
+  background: var(--green-soft);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+
+.guardrail-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.guardrail-item {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.guardrail-item strong {
+  display: block;
+  font-size: 0.9rem;
+  margin-bottom: 4px;
+}
+
+.guardrail-item p {
+  font-size: 0.83rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.report-log {
+  max-height: 300px;
+}
+
+#rep-plot-table tr:last-child td {
+  font-weight: 400;
+}
+
 /* ---------- Halaman hitung biaya ---------- */
 .view-plan {
   flex: 1;
@@ -1013,10 +1175,6 @@ p {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
-}
-
-.choices-3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .choice {
@@ -1533,6 +1691,12 @@ p {
   .plan-wrap {
     grid-template-columns: 1fr;
   }
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .guardrail-grid {
+    grid-template-columns: 1fr;
+  }
   .result {
     position: static;
   }
@@ -1542,7 +1706,7 @@ p {
   .topbar {
     padding: 10px 14px;
   }
-  .brand-tag,
+  .live-badge,
   .stage-hint,
   .sensor-legend {
     display: none;
@@ -1553,6 +1717,8 @@ p {
   }
   .tab {
     flex: 1;
+    padding: 7px 8px;
+    font-size: 0.86rem;
   }
   .topbar-right {
     margin-left: auto;
@@ -1580,8 +1746,8 @@ p {
     grid-column: 1;
   }
   .choices,
-  .choices-3,
   .fin-grid,
+  .kpi-grid,
   .demo-list,
   .tier-notes {
     grid-template-columns: 1fr;
@@ -1607,10 +1773,6 @@ p {
   .spec-area {
     grid-column: 4;
     text-align: right;
-  }
-  .report input,
-  .report select {
-    font-size: 16px;
   }
 }
 

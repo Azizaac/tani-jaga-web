@@ -1,26 +1,20 @@
 import { createPaddy3DScene } from './scene3d.js';
 
-const { PADDY_STAGES, getEffectiveThresholdCm, evaluateIrrigation, buildClusterQueue } = window.TaniJagaEngine;
+const { PADDY_STAGES, getEffectiveThresholdCm, getPlotFlowRateLpm, evaluateIrrigation, buildClusterQueue, formatPlotIdentity, computeClusterReport } = window.TaniJagaEngine;
 const { SENSOR_TIERS, calcPlotHardware, calculatePackage, toSpreadsheetTsv } = window.TaniJagaPricing;
 const Copy = window.TaniJagaCopy;
 
-const STAGE_PLAIN = {
-  awaltanam: 'Awal tanam (0–14 HST)',
-  vegetatif: 'Tumbuh anakan · AWD (15–50 HST)',
-  pembungaan: 'Bunting & berbunga · Kritis (51–75 HST)',
-  generatif: 'Pengisian bulir (76–95 HST)',
-  prapanen: 'Jelang panen (96–115 HST)',
-};
-
+const STORAGE_KEY = 'tj_prod_v1';
 const TIER_PLAIN = { medium: 'Rekomendasi', pro: 'Tahan lama' };
 
 const BLOCKED_NOTES = {
-  HOLD_HARVEST: 'Sawah sedang dikeringkan supaya padi matang merata.',
+  HOLD_HARVEST: 'Sawah sedang sengaja dikeringkan menjelang panen.',
   DRAIN_WARNING: 'Air sudah terlalu banyak. Tidak perlu ditambah.',
-  CHECK_SENSOR: 'Pastikan alat di sawah terbaca benar dulu.',
+  CHECK_SENSOR: 'Pastikan sensor di sawah terbaca benar dulu.',
+  MANUAL_BYPASS: 'Keran bypass manual PVC 1" sedang aktif. Matikan mode bypass di "Atur petak & bypass" untuk kembali ke kontrol otomatis.',
 };
 
-// ---------- State ----------
+// ---------- Preset & Data Awal ----------
 const PRESET_SPECS = {
   mandiri: [{ owner: 'Sawah saya', widthM: 20, lengthM: 100 }],
   mixed: [
@@ -44,7 +38,20 @@ const PRESET_SPECS = {
   ],
 };
 
-function makePlot(id, name, owner, widthM, lengthM, stageId, paddyWaterCm, soilMoisture, soilType = 'lempung') {
+// Siklus penuh 5 fase Padi Sawah (0–115 HST) + baterai & sinyal LoRa realistis
+const PADDY_TEMPLATES = [
+  ['awaltanam', 2, 84, 92, 'Kuat'],    // 0–14 HST: bibit muda, genangan dangkal +2 cm
+  ['pembungaan', 0, 74, 88, 'Baik'],   // 51–75 HST: fase kritis berbunga (Prioritas #1)
+  ['vegetatif', -15, 54, 86, 'Baik'],  // 15–50 HST: Safe AWD -15 cm (Prioritas #2)
+  ['generatif', 2, 80, 91, 'Kuat'],    // 76–95 HST: pengisian bulir, macak-macak aman
+  ['prapanen', -9, 46, 89, 'Baik'],    // 96–115 HST: padi kuning emas, tahan pengairan
+];
+
+function nowStr() {
+  return new Date().toTimeString().slice(0, 5);
+}
+
+function makePlot(id, name, owner, widthM, lengthM, stageId, paddyWaterCm, soilMoisture, batteryPct = 88, signalLabel = 'Baik', soilType = 'lempung') {
   const areaM2 = widthM * lengthM;
   return {
     id,
@@ -61,33 +68,24 @@ function makePlot(id, name, owner, widthM, lengthM, stageId, paddyWaterCm, soilM
     soilMoisture,
     pumpReady: true,
     flowRateLpm: 0,
-    batteryPct: 88,
+    batteryPct,
+    signalLabel,
     valveOpen: false,
+    manualBypass: false,
     pipeLeakDetected: false,
     remainingSec: 0,
     totalSec: 0,
     deliveredLiters: 0,
+    sessionLiters: 0,
   };
 }
 
 function buildPlotsFromSpecs(specs) {
-  // 5 petak default menampilkan 1 siklus penuh padi (0–115 HST) secara nyata di 3D!
-  const templates = [
-    ['awaltanam', 2, 84],     // 0–14 HST: bibit pendek, genangan dangkal +2 cm
-    ['pembungaan', 0, 74],    // 51–75 HST: fase berbunga kritis (batas +1 cm -> Prioritas #1)
-    ['vegetatif', -15, 54],   // 15–50 HST: Safe AWD -15 cm -> Prioritas #2
-    ['generatif', 2, 80],     // 76–95 HST: pengisian bulir, macak-macak aman
-    ['prapanen', -9, 46],     // 96–115 HST: padi kuning emas, tahan pengairan
-  ];
   return specs.map((spec, i) => {
-    const [stageId, cm, moist] = specs.length === 1 ? ['pembungaan', 0, 74] : templates[i % templates.length];
+    const [stageId, cm, moist, bat, sig] = specs.length === 1 ? PADDY_TEMPLATES[1] : PADDY_TEMPLATES[i % PADDY_TEMPLATES.length];
     const name = specs.length === 1 ? 'Sawah saya' : 'Sawah ' + (i + 1);
-    return makePlot('sawah' + (i + 1), name, spec.owner, spec.widthM, spec.lengthM, stageId, cm, moist);
+    return makePlot('sawah' + (i + 1), name, spec.owner, spec.widthM, spec.lengthM, stageId, cm, moist, bat, sig);
   });
-}
-
-function nowStr() {
-  return new Date().toTimeString().slice(0, 5);
 }
 
 function createState(scale = 'komunitas', sensorTier = 'medium', custom) {
@@ -99,25 +97,115 @@ function createState(scale = 'komunitas', sensorTier = 'medium', custom) {
   return {
     view: 'field',
     scale: plots.length === 1 ? 'mandiri' : 'komunitas',
-    sensorTier,
+    sensorTier: SENSOR_TIERS[sensorTier] ? sensorTier : 'medium',
     custom: { plotSpecs, sponsorPipe, splitMode },
     activePlotId: plots.length > 1 ? 'sawah2' : 'sawah1',
-    weather: { condition: 'cerah berawan', rainChancePct: 20, rainMm: 1, windKmh: 9 },
+    anonymized: false,
+    lastSync: nowStr(),
+    weather: { condition: 'cerah berawan', rainChancePct: 20, rainMm: 1, windKmh: 9, live: false },
+    metrics: { approved: 17, rejected: 3, anomaliesDetected: 2, sessionLiters: 0, awdDryDays: 18 },
     plots,
-    log: [{ time: nowStr(), actor: 'AI', text: 'Sistem aktif (' + plots.length + ' petak). Saran pengairan siap ditinjau petani.' }],
+    log: [{ time: nowStr(), actor: 'AI', text: 'Telemetri klaster P3A Sukoharjo (' + plots.length + ' petak) tersinkronisasi. Saran irigasi siap ditinjau.' }],
   };
 }
 
-let state = createState();
-const ui = { duration: 10, durationKey: '', timerId: null, toastTimer: null };
+function loadSavedState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createState();
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.plots) || !parsed.plots.length) return createState();
+    const base = createState(parsed.scale, parsed.sensorTier, parsed.custom);
+    base.activePlotId = parsed.plots.some((p) => p.id === parsed.activePlotId) ? parsed.activePlotId : base.plots[0].id;
+    base.anonymized = Boolean(parsed.anonymized);
+    if (parsed.metrics && typeof parsed.metrics === 'object') {
+      base.metrics = {
+        approved: typeof parsed.metrics.approved === 'number' ? parsed.metrics.approved : 17,
+        rejected: typeof parsed.metrics.rejected === 'number' ? parsed.metrics.rejected : 3,
+        anomaliesDetected: typeof parsed.metrics.anomaliesDetected === 'number' ? parsed.metrics.anomaliesDetected : 2,
+        sessionLiters: typeof parsed.metrics.sessionLiters === 'number' ? parsed.metrics.sessionLiters : 0,
+        awdDryDays: typeof parsed.metrics.awdDryDays === 'number' ? parsed.metrics.awdDryDays : 18,
+      };
+    }
+    base.plots = parsed.plots.slice(0, 10).map((p, idx) => {
+      const w = Math.max(8, Math.min(250, parseInt(p.widthM, 10) || 20));
+      const l = Math.max(15, Math.min(300, parseInt(p.lengthM, 10) || 100));
+      const stageId = PADDY_STAGES[p.stageId] ? p.stageId : 'vegetatif';
+      return {
+        ...makePlot(
+          p.id || 'sawah' + (idx + 1),
+          p.name || 'Sawah ' + (idx + 1),
+          p.owner || 'Petani ' + (idx + 1),
+          w,
+          l,
+          stageId,
+          typeof p.paddyWaterCm === 'number' ? p.paddyWaterCm : 0,
+          typeof p.soilMoisture === 'number' ? p.soilMoisture : 70,
+          typeof p.batteryPct === 'number' ? p.batteryPct : 88,
+          p.signalLabel || 'Baik',
+          p.soilType === 'berpasir' ? 'berpasir' : 'lempung'
+        ),
+        manualBypass: Boolean(p.manualBypass),
+        pipeLeakDetected: Boolean(p.pipeLeakDetected),
+        flowRateLpm: p.pipeLeakDetected ? 9 : 0,
+        sessionLiters: typeof p.sessionLiters === 'number' ? p.sessionLiters : 0,
+      };
+    });
+    if (Array.isArray(parsed.log) && parsed.log.length) {
+      base.log = parsed.log.slice(0, 30);
+    }
+    return base;
+  } catch (_) {
+    return createState();
+  }
+}
+
+function saveState() {
+  try {
+    const snapshot = {
+      scale: state.scale,
+      sensorTier: state.sensorTier,
+      custom: state.custom,
+      activePlotId: state.activePlotId,
+      anonymized: state.anonymized,
+      metrics: state.metrics,
+      plots: state.plots.map((p) => ({
+        id: p.id,
+        name: p.name,
+        owner: p.owner,
+        widthM: p.widthM,
+        lengthM: p.lengthM,
+        stageId: p.stageId,
+        soilType: p.soilType,
+        paddyWaterCm: p.paddyWaterCm,
+        soilMoisture: p.soilMoisture,
+        batteryPct: p.batteryPct,
+        signalLabel: p.signalLabel,
+        manualBypass: p.manualBypass,
+        pipeLeakDetected: p.pipeLeakDetected,
+        sessionLiters: p.sessionLiters || 0,
+      })),
+      log: state.log.slice(0, 30),
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+  } catch (_) {
+    /* abaikan bila penyimpanan tidak tersedia */
+  }
+}
+
+let state = loadSavedState();
+const ui = { duration: 6, durationKey: '', timerId: null, toastTimer: null, weatherOverridden: false };
 
 // ---------- Elemen ----------
 const $ = (id) => document.getElementById(id);
 const els = {
   tabField: $('tab-field'),
+  tabReport: $('tab-report'),
   tabPlan: $('tab-plan'),
   viewField: $('view-field'),
+  viewReport: $('view-report'),
   viewPlan: $('view-plan'),
+  liveBadgeText: $('live-badge-text'),
   weather: $('weather-chip'),
   btnDemo: $('btn-demo'),
   demoPanel: $('demo-panel'),
@@ -133,6 +221,18 @@ const els = {
   fWaterSub: $('f-water-sub'),
   fSoil: $('f-soil'),
   fFlow: $('f-flow'),
+  fDevice: $('f-device'),
+  fDeviceSub: $('f-device-sub'),
+  petakStage: $('petak-stage'),
+  petakSoil: $('petak-soil'),
+  petakBypass: $('petak-bypass'),
+  repSub: $('rep-sub'),
+  repKpiGrid: $('rep-kpi-grid'),
+  repPrivacyPill: $('rep-privacy-pill'),
+  repPlotTable: $('rep-plot-table'),
+  repLogCount: $('rep-log-count'),
+  repLogList: $('rep-log-list'),
+  toggleAnon: $('toggle-anon'),
   runBox: $('run-box'),
   runBar: $('run-bar'),
   runText: $('run-text'),
@@ -183,6 +283,57 @@ const els = {
   bizNote: $('biz-note'),
 };
 
+// ---------- Cuaca Live Open-Meteo (Solo Raya / Sukoharjo, tanpa API key) ----------
+function wmoConditionText(code) {
+  if (code === 0) return 'cerah';
+  if (code <= 2) return 'cerah berawan';
+  if (code === 3) return 'berawan';
+  if (code <= 48) return 'berkabut';
+  if (code <= 57) return 'gerimis';
+  if (code <= 63) return 'hujan ringan';
+  if (code <= 65 || (code >= 80 && code <= 82)) return 'hujan lebat';
+  if (code >= 95) return 'hujan petir';
+  return 'berawan';
+}
+
+async function fetchLiveWeatherSoloRaya() {
+  if (typeof fetch !== 'function') return;
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeout = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+  try {
+    const url =
+      'https://api.open-meteo.com/v1/forecast?latitude=-7.5755&longitude=110.8243&current=wind_speed_10m,weather_code&hourly=precipitation_probability,precipitation&forecast_days=1&timezone=Asia%2FJakarta';
+    const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (ui.weatherOverridden) return;
+
+    const nowHour = new Date().getHours();
+    const probs = (data.hourly && data.hourly.precipitation_probability) || [];
+    const precs = (data.hourly && data.hourly.precipitation) || [];
+    const sliceProbs = probs.slice(nowHour, nowHour + 12);
+    const slicePrecs = precs.slice(nowHour, nowHour + 12);
+    const maxProb = sliceProbs.length ? Math.max(...sliceProbs) : 20;
+    const sumRainMm = slicePrecs.length ? Math.round(slicePrecs.reduce((a, b) => a + (b || 0), 0)) : 1;
+    const wmoCode = data.current && typeof data.current.weather_code === 'number' ? data.current.weather_code : 2;
+    const windKmh = data.current && typeof data.current.wind_speed_10m === 'number' ? Math.round(data.current.wind_speed_10m) : 9;
+
+    state.weather = {
+      condition: wmoConditionText(wmoCode),
+      rainChancePct: Math.min(100, Math.max(0, Math.round(maxProb / 5) * 5)),
+      rainMm: sumRainMm,
+      windKmh,
+      live: true,
+    };
+    state.lastSync = nowStr();
+    render();
+  } catch (_) {
+    /* fallback lokal tetap dipakai tanpa gangguan UI */
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
+
 // ---------- Utilitas ----------
 function activePlot() {
   return state.plots.find((p) => p.id === state.activePlotId) || state.plots[0];
@@ -200,7 +351,8 @@ function stopTimer() {
 }
 
 function addLog(actor, text) {
-  state.log.unshift({ time: nowStr(), actor, text });
+  state.lastSync = nowStr();
+  state.log.unshift({ time: state.lastSync, actor, text });
   if (state.log.length > 30) state.log.pop();
 }
 
@@ -238,17 +390,26 @@ function selectPlot(id, moveCamera = true) {
 // ---------- Render halaman sawah ----------
 function renderField() {
   const plot = activePlot();
-  const stage = PADDY_STAGES[plot.stageId];
+  const stage = PADDY_STAGES[plot.stageId] || PADDY_STAGES.vegetatif;
   const irr = evaluateIrrigation(plot, state.weather);
   const queue = buildClusterQueue(state.plots, state.weather);
   const busy = busyPlot();
   const running = plot.valveOpen && plot.flowRateLpm >= 2;
   const blockedByOther = busy && busy.id !== plot.id;
 
-  els.weather.textContent = 'Cuaca: ' + state.weather.condition + ' · peluang hujan ' + state.weather.rainChancePct + '%';
+  els.liveBadgeText.textContent =
+    state.scale === 'komunitas'
+      ? 'Gateway 4G Aktif · P3A Sukoharjo'
+      : 'Node 4G Aktif · Sawah Mandiri';
+  els.weather.textContent =
+    (state.weather.live ? 'Solo Raya (Live): ' : 'Solo Raya: ') +
+    state.weather.condition +
+    ' · peluang hujan ' +
+    state.weather.rainChancePct +
+    '%';
   els.demoTarget.textContent = plot.name;
 
-  // Pilihan sawah
+  // Pilihan petak sawah
   els.strip.replaceChildren(
     ...queue.entries.map((entry) => {
       const st = Copy.plotStatus(entry.action, entry.valveOpen);
@@ -274,26 +435,32 @@ function renderField() {
     })
   );
 
-  // Ringkasan sawah
+  // Ringkasan petak
   const st = Copy.plotStatus(irr.action, plot.valveOpen);
+  const haText = (plot.areaM2 / 10000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   els.pName.textContent = plot.name + (plot.owner && plot.owner !== 'Sawah saya' ? ' · ' + plot.owner : '');
-  const hwNote = plot.hw.nodes > 1 || plot.hw.soilProbes > 1 ? ' · ' + plot.hw.nodes + ' node, ' + plot.hw.soilProbes + ' sensor tanah' : '';
   els.pStage.textContent =
-    STAGE_PLAIN[plot.stageId] +
-    ' · ' +
+    stage.shortLabel +
+    ' (' +
+    stage.hstRange +
+    ') · ' +
     plot.widthM +
     '×' +
     plot.lengthM +
     ' m (' +
     plot.areaM2.toLocaleString('id-ID') +
-    ' m²' +
-    hwNote +
-    ')';
+    ' m² / ' +
+    haText +
+    ' ha) · ' +
+    plot.hw.nodes +
+    ' node, ' +
+    plot.hw.soilProbes +
+    ' sensor tanah';
   els.pStatusText.textContent = st.label;
   setTone(els.pStatus, st.tone);
   els.pHeadline.textContent = running
     ? 'Air sedang dialirkan ke ' + plot.name + '.'
-    : Copy.headline(irr.action, plot.name, irr.recommendedMinutes);
+    : Copy.headline(irr.action, plot.name, irr.recommendedMinutes, irr.estimatedLiters);
 
   const effThreshold = getEffectiveThresholdCm(stage, plot.soilType);
   els.fWater.textContent = Copy.describeWater(plot.paddyWaterCm);
@@ -301,20 +468,26 @@ function renderField() {
     ? 'Sedang sengaja dikeringkan menjelang panen'
     : 'Batas aman (' + (plot.soilType === 'berpasir' && stage.usesSafeAwd ? 'tanah berpasir' : stage.hstRange) + '): ' + Copy.describeWater(effThreshold).toLowerCase();
   els.fSoil.textContent = Copy.describeMoisture(plot.soilMoisture) + ' (' + plot.soilMoisture + '%)';
+
   if (running) els.fFlow.textContent = plot.flowRateLpm + ' liter per menit';
-  else if (plot.pipeLeakDetected) els.fFlow.textContent = plot.flowRateLpm + ' liter per menit (bocor)';
-  else if (plot.valveOpen) els.fFlow.textContent = 'Keran terbuka, air tidak keluar';
+  else if (plot.pipeLeakDetected) els.fFlow.textContent = plot.flowRateLpm + ' liter per menit (dugaan bocor)';
+  else if (plot.valveOpen) els.fFlow.textContent = 'Katup terbuka, air tidak keluar';
   else if (blockedByOther) els.fFlow.textContent = 'Pipa sedang dipakai ' + busy.name;
   else els.fFlow.textContent = 'Tidak mengalir';
 
-  // Durasi ikut saran AI, kecuali petani sudah mengubahnya
+  const radioLabel = state.scale === 'komunitas' ? 'LoRa ' + (plot.signalLabel || 'Baik').toLowerCase() : '4G LTE aktif';
+  els.fDevice.textContent = 'Baterai surya ' + (plot.batteryPct || 88) + '% · ' + radioLabel;
+  els.fDeviceSub.textContent =
+    (plot.manualBypass ? 'Bypass manual PVC 1" AKTIF' : 'Bypass manual siap') + ' · Sinkron ' + state.lastSync;
+
+  // Durasi ikut saran AI kecuali diubah petani
   const key = plot.id + '|' + irr.action + '|' + irr.recommendedMinutes;
   if (!running && key !== ui.durationKey) {
-    ui.duration = irr.recommendedMinutes || 10;
+    ui.duration = irr.recommendedMinutes || 60;
     ui.durationKey = key;
   }
 
-  // Tindakan
+  // Tindakan pengairan
   els.runBox.hidden = !running;
   els.ctrlBox.hidden = running;
 
@@ -322,7 +495,12 @@ function renderField() {
     const pct = plot.totalSec ? (1 - plot.remainingSec / plot.totalSec) * 100 : 0;
     els.runBar.style.width = Math.min(100, pct) + '%';
     els.runText.textContent =
-      plot.remainingSec + ' menit lagi · ' + plot.deliveredLiters + ' liter masuk · air ' + Copy.describeWater(plot.paddyWaterCm).toLowerCase();
+      'Sisa ' +
+      Copy.formatDuration(plot.remainingSec) +
+      ' · ' +
+      Copy.formatVolume(plot.deliveredLiters) +
+      ' masuk · air ' +
+      Copy.describeWater(plot.paddyWaterCm).toLowerCase();
   } else {
     const anomaly = irr.action === 'STOP_ANOMALY';
     let enabled = true;
@@ -332,11 +510,11 @@ function renderField() {
     let showSkip = false;
 
     if (anomaly) {
-      note = 'Periksa pipa, keran, dan pompa di lapangan. Tekan tombol merah setelah diperbaiki.';
+      note = 'Periksa pipa, katup, dan pompa di lapangan. Tekan tombol merah setelah diperbaiki.';
     } else if (blockedByOther) {
       enabled = false;
       label = 'Tunggu ' + busy.name + ' selesai';
-      note = 'Satu pipa dipakai bergantian supaya air mengalir kuat.';
+      note = 'Satu pipa dipakai bergantian supaya tekanan air tetap kuat.';
     } else if (BLOCKED_NOTES[irr.action]) {
       enabled = false;
       note = BLOCKED_NOTES[irr.action];
@@ -345,7 +523,7 @@ function renderField() {
     } else {
       label = 'Tetap airi';
       primary = false;
-      note = 'AI tidak menyarankan pengairan sekarang, tapi keputusan tetap di tanganmu.';
+      note = 'Agen AI tidak menyarankan pengairan sekarang, tetapi keputusan akhir tetap di tangan petani.';
     }
 
     els.btnFix.hidden = !anomaly;
@@ -354,9 +532,9 @@ function renderField() {
     els.btnWater.disabled = !enabled;
     els.btnWater.textContent = label;
     els.btnWater.className = 'btn btn-lg ' + (primary ? 'btn-primary' : 'btn-secondary');
-    els.durVal.textContent = ui.duration;
-    els.durMinus.disabled = ui.duration <= 1;
-    els.durPlus.disabled = ui.duration >= 90;
+    els.durVal.textContent = Copy.formatDuration(ui.duration);
+    els.durMinus.disabled = ui.duration <= 5;
+    els.durPlus.disabled = ui.duration >= 1440;
     els.ctrlNote.textContent = note;
     els.ctrlNote.hidden = !note;
     els.btnSkip.hidden = !showSkip;
@@ -367,7 +545,7 @@ function renderField() {
   els.whyConf.textContent = 'AI yakin ' + irr.confidence + '%. Keputusan akhir tetap di tangan petani.';
   fillList(els.whyList, irr.reasons);
 
-  // Riwayat
+  // Riwayat audit
   els.logList.replaceChildren(
     ...state.log.map((item) => {
       const li = document.createElement('li');
@@ -385,22 +563,22 @@ function renderField() {
     })
   );
 
-  // Alat terpasang di petak terpilih (fokus murni irigasi pipa tenaga surya)
+  // Daftar perangkat terpasang di petak terpilih
   const t = SENSOR_TIERS[state.sensorTier];
   fillList(els.techList, [
     'Kualitas alat: ' + TIER_PLAIN[state.sensorTier] + ' (' + plot.hw.nodes + ' node, ' + plot.hw.soilProbes + ' sensor tanah)',
     'Sensor tanah: ' + plot.hw.soilProbes + '× ' + t.soilSensor.name + ' (1 per 2.500 m²)',
-    'Sensor tinggi air: ' + plot.hw.waterTubes + '× ' + t.waterSensor.name + ' (1 per 5.000 m²)',
-    'Keran otomatis: ' + plot.hw.valves + '× ' + t.valveUnit.name,
-    'Pengukur aliran: 1× ' + t.flowSensor.name + ' (pangkal pipa)',
-    'Listrik: ' + plot.hw.nodes + '× ' + t.powerBox.name,
+    'Sensor tinggi air AWD: ' + plot.hw.waterTubes + '× ' + t.waterSensor.name + ' (1 per 5.000 m²)',
+    'Katup otomatis: ' + plot.hw.valves + '× ' + t.valveUnit.name,
+    'Pengukur aliran: 1× ' + t.flowSensor.name + ' (pangkal pipa induk)',
+    'Daya surya: ' + plot.hw.nodes + '× ' + t.powerBox.name,
     state.scale === 'komunitas'
-      ? 'Internet: 1 Gateway 4G tenaga surya 20Wp bersama'
-      : 'Internet: modul 4G tenaga surya 20Wp mandiri',
+      ? 'Konektivitas: 1 Gateway 4G LTE tenaga surya 20Wp bersama seluruh petak'
+      : 'Konektivitas: modul 4G LTE tenaga surya 20Wp mandiri',
     t.extraClusterLabel,
   ]);
 
-  // Sinkron slider
+  // Sinkron kontrol simulasi manual & pengaturan petak operasional
   els.sliderWater.value = Math.max(-20, Math.min(10, plot.paddyWaterCm));
   els.outWater.textContent = (plot.paddyWaterCm > 0 ? '+' : '') + plot.paddyWaterCm + ' cm';
   els.sliderMoisture.value = plot.soilMoisture;
@@ -409,6 +587,114 @@ function renderField() {
   els.outRain.textContent = state.weather.rainChancePct + '%';
   els.selectStage.value = plot.stageId;
   els.selectSoil.value = plot.soilType || 'lempung';
+  els.petakStage.value = plot.stageId;
+  els.petakSoil.value = plot.soilType || 'lempung';
+  els.petakBypass.checked = Boolean(plot.manualBypass);
+}
+
+// ---------- Render halaman laporan musim & dampak ----------
+function maskLogText(text) {
+  if (!state.anonymized) return text;
+  let masked = text;
+  state.plots.forEach((p, idx) => {
+    if (p.owner && p.owner !== 'Sawah saya') {
+      masked = masked.split(p.owner).join('Petak #' + (idx + 1));
+    }
+  });
+  return masked;
+}
+
+function renderReport() {
+  const rep = computeClusterReport(state.plots, state.metrics);
+  els.toggleAnon.checked = Boolean(state.anonymized);
+  els.repSub.textContent =
+    (state.scale === 'komunitas' ? 'Klaster P3A Sukoharjo' : 'Sawah Mandiri') +
+    ' · ' +
+    state.plots.length +
+    ' petak (' +
+    rep.totalAreaHa.toLocaleString('id-ID') +
+    ' ha) · Sinkron ' +
+    state.lastSync;
+
+  const kpis = [
+    [
+      'Hemat air irigasi (Safe AWD)',
+      rep.waterSavedPct + '%',
+      'Target ≥ 25% · hemat ±' + rep.waterSavedM3.toLocaleString('id-ID') + ' m³/musim (sesi ini: ' + Copy.formatVolume(rep.sessionLiters) + ')',
+    ],
+    [
+      'Estimasi hemat biaya pompa',
+      rep.pumpSavedPct + '%',
+      'Target ≥ 20% · ±' + Copy.rupiah(rep.pumpSavedRupiah) + '/musim dibanding genangan harian',
+    ],
+    [
+      'Persetujuan petani (AI)',
+      rep.approvalRatePct + '%',
+      'Target ≥ 80% · ' + rep.approved + ' disetujui, ' + rep.rejected + ' ditunda · ' + rep.anomaliesDetected + ' anomali terdeteksi',
+    ],
+    [
+      'Reduksi metana (CH₄) & kerja',
+      rep.ch4ReductionPct + '%',
+      'Target 30–40% (' + rep.awdDryDays + ' hari kering AWD) · jam cek air turun ~' + rep.laborReductionPct + '%',
+    ],
+  ];
+
+  els.repKpiGrid.replaceChildren(
+    ...kpis.map(([label, val, sub]) => {
+      const card = document.createElement('div');
+      card.className = 'kpi-card';
+      card.innerHTML = '<span class="kpi-label"></span><strong class="kpi-val"></strong><span class="kpi-target"></span>';
+      card.children[0].textContent = label;
+      card.children[1].textContent = val;
+      card.children[2].textContent = sub;
+      return card;
+    })
+  );
+
+  els.repPrivacyPill.textContent = state.anonymized
+    ? 'Mode anonim aktif (UU PDP No. 27/2022)'
+    : 'Data identitas aktif (internal P3A)';
+
+  const thead = '<thead><tr><th>Petak &amp; Pemilik</th><th>Fase Padi</th><th>Muka Air</th><th>Status</th><th>Air Masuk Sesi</th></tr></thead>';
+  const body = document.createElement('tbody');
+  state.plots.forEach((plot, idx) => {
+    const stage = PADDY_STAGES[plot.stageId] || PADDY_STAGES.vegetatif;
+    const irr = evaluateIrrigation(plot, state.weather);
+    const st = Copy.plotStatus(irr.action, plot.valveOpen);
+    const tr = document.createElement('tr');
+    [
+      formatPlotIdentity(plot, idx, state.anonymized),
+      stage.shortLabel + ' (' + stage.hstRange + ')',
+      Copy.describeWater(plot.paddyWaterCm),
+      st.label,
+      Copy.formatVolume(plot.sessionLiters || 0),
+    ].forEach((val) => {
+      const td = document.createElement('td');
+      td.textContent = val;
+      tr.appendChild(td);
+    });
+    body.appendChild(tr);
+  });
+  els.repPlotTable.innerHTML = thead;
+  els.repPlotTable.appendChild(body);
+
+  els.repLogCount.textContent = state.log.length + ' catatan';
+  els.repLogList.replaceChildren(
+    ...state.log.map((item) => {
+      const li = document.createElement('li');
+      const meta = document.createElement('div');
+      meta.className = 'log-meta';
+      const who = document.createElement('strong');
+      who.textContent = item.actor;
+      const when = document.createElement('span');
+      when.textContent = item.time;
+      meta.append(who, when);
+      const text = document.createElement('div');
+      text.textContent = maskLogText(item.text);
+      li.append(meta, text);
+      return li;
+    })
+  );
 }
 
 // ---------- Render halaman biaya ----------
@@ -472,12 +758,12 @@ function renderPlotSpecEditor(pkg) {
       const wInput = document.createElement('input');
       wInput.type = 'number';
       wInput.min = '8';
-      wInput.max = '120';
+      wInput.max = '250';
       wInput.value = spec.widthM;
       wInput.title = 'Lebar sisi pematang (meter)';
       wInput.setAttribute('aria-label', 'Lebar meter sawah ' + (idx + 1));
       wInput.addEventListener('change', () => {
-        spec.widthM = Math.max(8, Math.min(120, parseInt(wInput.value, 10) || 20));
+        spec.widthM = Math.max(8, Math.min(250, parseInt(wInput.value, 10) || 20));
         syncPlotsFromCustomSpecs();
         render();
       });
@@ -489,12 +775,12 @@ function renderPlotSpecEditor(pkg) {
       const lInput = document.createElement('input');
       lInput.type = 'number';
       lInput.min = '15';
-      lInput.max = '200';
+      lInput.max = '300';
       lInput.value = spec.lengthM;
       lInput.title = 'Panjang petak (meter)';
       lInput.setAttribute('aria-label', 'Panjang meter sawah ' + (idx + 1));
       lInput.addEventListener('change', () => {
-        spec.lengthM = Math.max(15, Math.min(200, parseInt(lInput.value, 10) || 100));
+        spec.lengthM = Math.max(15, Math.min(300, parseInt(lInput.value, 10) || 100));
         syncPlotsFromCustomSpecs();
         render();
       });
@@ -504,7 +790,7 @@ function renderPlotSpecEditor(pkg) {
       const area = spec.widthM * spec.lengthM;
       const hw = calcPlotHardware(area);
       areaSpan.textContent = area.toLocaleString('id-ID') + ' m² · ' + hw.nodes + 'N/' + hw.soilProbes + 'T';
-      areaSpan.title = hw.nodes + ' node IoT, ' + hw.soilProbes + ' sensor tanah (aturan: 1 sensor tanah per 2.500 m², 1 node per 5.000 m²)';
+      areaSpan.title = hw.nodes + ' node IoT, ' + hw.soilProbes + ' sensor tanah, ' + hw.waterTubes + ' tabung air AWD';
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
@@ -544,19 +830,21 @@ function renderPlan() {
     $('hint-' + t).textContent = 'Alat ±' + Copy.rupiah(p.bom.iotCogsPerPlot) + ' per petak';
   });
 
-  // Hasil utama (100% Beli Putus + Langganan Agen AI)
+  // Ringkasan harga (100% Beli Putus + Langganan Agen AI)
   const b = pkg.beli;
   const n = pkg.scale.plots;
   els.rSum.textContent =
     (n === 1
-      ? 'Sawah sendiri · ' + pkg.plotSpecs[0].widthM + '×' + pkg.plotSpecs[0].lengthM + ' m (' + pkg.scale.totalAreaM2.toLocaleString('id-ID') + ' m²)'
-      : 'Kelompok tani · ' + n + ' petak · ' + pkg.scale.totalAreaM2.toLocaleString('id-ID') + ' m² (' + pkg.scale.pipeMeters + ' m pipa)') +
+      ? 'Sawah sendiri · ' + pkg.plotSpecs[0].widthM + '×' + pkg.plotSpecs[0].lengthM + ' m'
+      : 'Kelompok P3A · ' + n + ' petak · ' + pkg.scale.totalAreaM2.toLocaleString('id-ID') + ' m² (' + pkg.scale.pipeMeters + ' m pipa)') +
     ' · alat ' +
-    TIER_PLAIN[state.sensorTier].toLowerCase() +
-    ' · beli putus + AI';
+    TIER_PLAIN[state.sensorTier].toLowerCase();
   els.rUpfront.textContent = Copy.rupiah(b.upfrontTotal);
   els.rMonthly.textContent = Copy.rupiah(b.aiMonthlyTotal);
-  els.rPerplot.textContent = n > 1 ? 'Rata-rata ' + Copy.rupiah(b.aiMonthlyPerPlot) + ' per petak/bulan (' + Copy.rupiah(b.aiMonthlyPerPlot * 4) + '/musim 4 bln)' : 'Setara ' + Copy.rupiah(b.aiSeasonalTotal) + ' per musim (4 bulan)';
+  els.rPerplot.textContent =
+    n > 1
+      ? 'Rata-rata ' + Copy.rupiah(b.aiMonthlyPerPlot) + ' per petak/bulan (' + Copy.rupiah(b.aiMonthlyPerPlot * 4) + '/musim 4 bln)'
+      : 'Setara ' + Copy.rupiah(b.aiSeasonalTotal) + ' per musim (4 bulan)';
 
   // Pembagian per petak / pemilik
   const sp = pkg.split;
@@ -595,18 +883,18 @@ function renderPlan() {
   els.r3y.textContent = Copy.rupiah(b.threeYearTotal);
 
   fillList(els.rIncluded, [
-    'Alat sensor, katup otomatis, dan panel surya jadi milik sendiri/BUMDes',
+    'Alat sensor AWD, katup kuningan otomatis, dan panel surya jadi milik sendiri/BUMDes',
     'Garansi 1 tahun cacat alat & elektronik (tukar unit ≤ 3 hari; probe tanah garansi 6 bln)',
-    'Langganan saran AI pengairan Safe AWD 5 fase + pelatihan awal petani',
+    'Langganan Agen AI Padi Safe AWD (5 fase 0–115 HST) + pelatihan awal petani',
     'Internet 4G M2M untuk alat, prakiraan cuaca, & diskon suku cadang 15% pasca-garansi',
   ]);
 
   els.rCompare.textContent =
-    'Pembelian perangkat dapat didanai melalui BUMDes, Dana Desa ketahanan pangan, CSR, atau patungan kelompok tani, lalu petani cukup membayar langganan AI ' +
+    'Pembelian perangkat dapat didanai lewat BUMDes, Dana Desa ketahanan pangan, CSR, atau patungan kelompok tani, lalu petani cukup membayar langganan AI ' +
     Copy.rupiah(b.aiMonthlyPerPlot) +
     '/petak/bulan.';
 
-  // Rincian BOM lengkap per item untuk tim finance
+  // Rincian BOM lengkap
   const thead = '<thead><tr><th>Komponen &amp; Spesifikasi</th><th>Qty</th><th>Satuan</th><th>Subtotal</th></tr></thead>';
   const body = document.createElement('tbody');
   let lastGroup = '';
@@ -647,7 +935,7 @@ function renderPlan() {
   els.bomTable.innerHTML = thead;
   els.bomTable.appendChild(body);
 
-  // Ringkasan Finance 3 Tahun (Beli Putus + Langganan AI)
+  // Ringkasan Finance 3 Tahun
   const ob = pkg.beli.opexBreakdown;
   const cf = pkg.beli.cashflow;
   const finCards = [
@@ -696,23 +984,29 @@ function renderPlan() {
   });
 
   els.bizNote.textContent =
-    'Aturan skala sensor: 1 sensor tanah per 2.500 m² (0,25 ha) dan 1 node irigasi lengkap (tabung air, katup, surya) per 5.000 m² (0,5 ha). Harga acuan eceran marketplace Indonesia 2026.';
+    'Skema Beli Putus + Langganan Agen AI membebaskan TaniJaga dari beban pembiayaan modal perangkat dan menjaga arus kas positif sejak hari pertama, sementara aset pipa dan perangkat dimiliki penuh oleh petani/BUMDes.';
 }
 
 // ---------- Render utama ----------
 function render() {
   const isField = state.view === 'field';
+  const isReport = state.view === 'report';
+  const isPlan = state.view === 'plan';
   els.viewField.hidden = !isField;
-  els.viewPlan.hidden = isField;
+  els.viewReport.hidden = !isReport;
+  els.viewPlan.hidden = !isPlan;
   els.tabField.setAttribute('aria-pressed', String(isField));
-  els.tabPlan.setAttribute('aria-pressed', String(!isField));
+  els.tabReport.setAttribute('aria-pressed', String(isReport));
+  els.tabPlan.setAttribute('aria-pressed', String(isPlan));
   els.btnDemo.hidden = !isField;
   if (!isField) closeDemo();
 
   renderField();
+  renderReport();
   renderPlan();
   scene3d.updateState(state);
   scene3d.setPaused(!isField);
+  saveState();
 }
 
 function showView(view) {
@@ -724,7 +1018,7 @@ function showView(view) {
   }
 }
 
-// ---------- Panel skenario ----------
+// ---------- Panel uji kondisi ----------
 function openDemo() {
   els.demoPanel.hidden = false;
   els.btnDemo.setAttribute('aria-expanded', 'true');
@@ -747,9 +1041,10 @@ const SIMS = {
   dry(plot) {
     resetPlotFlow(plot);
     if (plot.stageId === 'prapanen') plot.stageId = 'vegetatif';
-    plot.paddyWaterCm = plot.stageId === 'generatif' ? -3 : -16;
-    plot.soilMoisture = plot.stageId === 'generatif' ? 60 : 50;
-    state.weather = { condition: 'cerah panas', rainChancePct: 15, rainMm: 0, windKmh: 8 };
+    plot.paddyWaterCm = plot.stageId === 'generatif' || plot.stageId === 'pembungaan' ? -3 : -16;
+    plot.soilMoisture = plot.stageId === 'generatif' || plot.stageId === 'pembungaan' ? 60 : 50;
+    ui.weatherOverridden = true;
+    state.weather = { condition: 'cerah panas', rainChancePct: 15, rainMm: 0, windKmh: 8, live: false };
     return 'Sawah kekeringan';
   },
   rain(plot) {
@@ -757,7 +1052,8 @@ const SIMS = {
     if (plot.stageId === 'prapanen') plot.stageId = 'vegetatif';
     plot.paddyWaterCm = plot.stageId === 'generatif' ? -1 : -15;
     plot.soilMoisture = 58;
-    state.weather = { condition: 'akan hujan lebat', rainChancePct: 85, rainMm: 24, windKmh: 16 };
+    ui.weatherOverridden = true;
+    state.weather = { condition: 'akan hujan lebat', rainChancePct: 85, rainMm: 24, windKmh: 16, live: false };
     return 'Akan hujan deras';
   },
   flood(plot) {
@@ -768,8 +1064,10 @@ const SIMS = {
   },
   leak(plot) {
     resetPlotFlow(plot);
+    plot.manualBypass = false;
     plot.pipeLeakDetected = true;
     plot.flowRateLpm = 9;
+    state.metrics.anomaliesDetected += 1;
     return 'Pipa bocor';
   },
   pump(plot) {
@@ -778,16 +1076,19 @@ const SIMS = {
       p.valveOpen = false;
       p.flowRateLpm = 0;
     });
+    plot.manualBypass = false;
     plot.valveOpen = true;
     plot.pipeLeakDetected = false;
     plot.pumpReady = false;
     plot.flowRateLpm = 0;
+    state.metrics.anomaliesDetected += 1;
     return 'Pompa mati';
   },
 };
 
 // ---------- Event ----------
 els.tabField.addEventListener('click', () => showView('field'));
+els.tabReport.addEventListener('click', () => showView('report'));
 els.tabPlan.addEventListener('click', () => showView('plan'));
 $('btn-to-field').addEventListener('click', () => showView('field'));
 
@@ -805,21 +1106,28 @@ document.querySelectorAll('[data-sim]').forEach((btn) => {
     const kind = btn.dataset.sim;
     if (kind === 'reset') {
       stopTimer();
+      ui.weatherOverridden = false;
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (_) {
+        /* abaikan */
+      }
       const keep = { scale: state.scale, tier: state.sensorTier, custom: { ...state.custom } };
       state = createState(keep.scale, keep.tier, keep.custom);
       closeDemo();
       render();
       scene3d.setCameraPreset('overview', state);
-      toast('Dimulai ulang dari awal');
+      fetchLiveWeatherSoloRaya();
+      toast('Data lapangan dipulihkan ke kondisi awal');
       return;
     }
     const plot = activePlot();
     const label = SIMS[kind](plot);
-    addLog('Skenario', plot.name + ': ' + label.toLowerCase() + '.');
+    addLog('Simulasi', plot.name + ': ' + label.toLowerCase() + '.');
     closeDemo();
     render();
     scene3d.setCameraPreset('focus', state);
-    toast('Skenario: ' + label.toLowerCase());
+    toast('Simulasi: ' + label.toLowerCase());
   });
 });
 
@@ -837,6 +1145,8 @@ els.sliderMoisture.addEventListener('input', () => {
 });
 els.sliderRain.addEventListener('input', () => {
   const pct = parseInt(els.sliderRain.value, 10);
+  ui.weatherOverridden = true;
+  state.weather.live = false;
   state.weather.rainChancePct = pct;
   state.weather.rainMm = pct >= 75 ? 24 : pct >= 50 ? 9 : pct >= 25 ? 2 : 0;
   state.weather.condition = pct >= 75 ? 'akan hujan lebat' : pct >= 50 ? 'mendung' : 'cerah berawan';
@@ -851,44 +1161,101 @@ els.selectSoil.addEventListener('change', () => {
   render();
 });
 
+// Pengaturan operasional petak langsung oleh petani (H.1 Tahap 1 & 3)
+els.petakStage.addEventListener('change', () => {
+  const plot = activePlot();
+  plot.stageId = els.petakStage.value;
+  const st = PADDY_STAGES[plot.stageId];
+  addLog('Petani', 'Memperbarui fase ' + plot.name + ' ke ' + st.shortLabel + ' (' + st.hstRange + ').');
+  toast('Fase ' + plot.name + ' diperbarui');
+  render();
+});
+els.petakSoil.addEventListener('change', () => {
+  const plot = activePlot();
+  plot.soilType = els.petakSoil.value;
+  addLog('Petani', 'Mengatur jenis tanah ' + plot.name + ' menjadi ' + plot.soilType + '.');
+  toast('Jenis tanah diperbarui');
+  render();
+});
+els.petakBypass.addEventListener('change', () => {
+  const plot = activePlot();
+  plot.manualBypass = els.petakBypass.checked;
+  if (plot.manualBypass) {
+    resetPlotFlow(plot);
+    addLog('Petani', 'Mengaktifkan bypass manual PVC 1" pada ' + plot.name + ' (katup otomatis dikunci).');
+    toast('Bypass manual aktif di ' + plot.name);
+  } else {
+    addLog('Petani', 'Menonaktifkan bypass manual pada ' + plot.name + '; kontrol otomatis siap kembali.');
+    toast('Bypass manual dimatikan');
+  }
+  render();
+});
+document.querySelectorAll('[data-fault]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const plot = activePlot();
+    const label = SIMS[btn.dataset.fault](plot);
+    addLog('Petani', 'Melaporkan kendala lapangan di ' + plot.name + ': ' + label.toLowerCase() + '.');
+    toast('Kendala dilaporkan: ' + label.toLowerCase());
+    render();
+  });
+});
+
+els.toggleAnon.addEventListener('change', () => {
+  state.anonymized = els.toggleAnon.checked;
+  toast(state.anonymized ? 'Mode anonim UU PDP aktif' : 'Identitas internal P3A ditampilkan');
+  render();
+});
+
 els.durMinus.addEventListener('click', () => {
-  ui.duration = Math.max(1, ui.duration - 1);
+  const step = ui.duration > 60 ? 15 : 5;
+  ui.duration = Math.max(5, ui.duration - step);
   render();
 });
 els.durPlus.addEventListener('click', () => {
-  ui.duration = Math.min(90, ui.duration + 1);
+  const step = ui.duration >= 60 ? 15 : 5;
+  ui.duration = Math.min(1440, ui.duration + step);
   render();
 });
 
 els.btnWater.addEventListener('click', () => {
   const plot = activePlot();
   if (busyPlot()) return;
-  const stage = PADDY_STAGES[plot.stageId];
+  const stage = PADDY_STAGES[plot.stageId] || PADDY_STAGES.vegetatif;
   const minutes = ui.duration;
+  const flowLpm = getPlotFlowRateLpm(plot, stage);
+  const startWaterCm = plot.paddyWaterCm;
+  const startMoist = plot.soilMoisture;
+  const stepMinutes = Math.max(1, Math.ceil(minutes / 10));
 
   plot.valveOpen = true;
   plot.pumpReady = true;
-  plot.flowRateLpm = stage.flowRateLpm;
+  plot.flowRateLpm = flowLpm;
   plot.remainingSec = minutes;
   plot.totalSec = minutes;
   plot.deliveredLiters = 0;
+  state.metrics.approved += 1;
   els.skipBox.hidden = true;
-  addLog('Petani', 'Menyetujui pengairan ' + plot.name + ' selama ' + minutes + ' menit.');
+  addLog('Petani', 'Menyetujui pengairan ' + plot.name + ' selama ' + Copy.formatDuration(minutes) + ' (' + flowLpm + ' L/mnt).');
   toast('Air dialirkan ke ' + plot.name);
   render();
 
   stopTimer();
   ui.timerId = setInterval(() => {
     if (!plot.valveOpen) return stopTimer();
-    plot.remainingSec -= 1;
-    plot.deliveredLiters += stage.flowRateLpm;
-    plot.paddyWaterCm = Math.min(stage.targetLevelCm + 1, plot.paddyWaterCm + 1);
-    plot.soilMoisture = Math.min(92, plot.soilMoisture + 2);
+    const tickMin = Math.min(plot.remainingSec, stepMinutes);
+    plot.remainingSec -= tickMin;
+    const tickLiters = tickMin * flowLpm;
+    plot.deliveredLiters += tickLiters;
+    plot.sessionLiters = (plot.sessionLiters || 0) + tickLiters;
+    state.metrics.sessionLiters += tickLiters;
+    const progress = plot.totalSec > 0 ? 1 - plot.remainingSec / plot.totalSec : 1;
+    plot.paddyWaterCm = Math.round(startWaterCm + (stage.targetLevelCm - startWaterCm) * progress);
+    plot.soilMoisture = Math.min(92, Math.round(startMoist + (88 - startMoist) * progress));
     if (plot.remainingSec <= 0 || plot.paddyWaterCm >= stage.targetLevelCm) {
       plot.valveOpen = false;
       plot.flowRateLpm = 0;
       stopTimer();
-      addLog('Sistem', plot.name + ' selesai diairi (' + plot.deliveredLiters + ' liter). Keran tertutup otomatis.');
+      addLog('Sistem', plot.name + ' selesai diairi (' + Copy.formatVolume(plot.deliveredLiters) + '). Katup tertutup otomatis.');
       toast(plot.name + ' selesai diairi');
     }
     render();
@@ -898,15 +1265,15 @@ els.btnWater.addEventListener('click', () => {
 $('btn-stop').addEventListener('click', () => {
   const plot = activePlot();
   resetPlotFlow(plot);
-  addLog('Petani', 'Menghentikan air ke ' + plot.name + '.');
-  toast('Air dihentikan');
+  addLog('Petani', 'Menghentikan pengairan di ' + plot.name + '.');
+  toast('Pengairan dihentikan');
   render();
 });
 
 els.btnFix.addEventListener('click', () => {
   const plot = activePlot();
   resetPlotFlow(plot);
-  addLog('Petani', 'Masalah pipa/pompa di ' + plot.name + ' ditandai sudah diperbaiki.');
+  addLog('Petani', 'Kendala pipa/pompa di ' + plot.name + ' ditandai sudah diperbaiki.');
   toast('Ditandai sudah diperbaiki');
   render();
 });
@@ -918,12 +1285,36 @@ els.btnSkip.addEventListener('click', () => {
 document.querySelectorAll('[data-reason]').forEach((chip) => {
   chip.addEventListener('click', () => {
     const plot = activePlot();
-    addLog('Petani', 'Tidak mengairi ' + plot.name + ': ' + chip.dataset.reason.toLowerCase() + '.');
+    state.metrics.rejected += 1;
+    addLog('Petani', 'Menunda pengairan ' + plot.name + ': ' + chip.dataset.reason.toLowerCase() + '.');
     els.skipBox.hidden = true;
-    toast('Terima kasih, AI akan belajar dari ini');
+    toast('Alasan dicatat untuk kalibrasi AI');
     render();
   });
 });
+
+// Ekspor CSV log audit persetujuan (menghormati mode anonim UU PDP)
+function downloadAuditCsv() {
+  const esc = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+  const rows = [
+    ['Waktu', 'Aktor', 'Aktivitas', 'Mode Privasi'],
+    ...state.log.map((i) => [i.time, i.actor, maskLogText(i.text), state.anonymized ? 'Anonim (UU PDP)' : 'Internal P3A']),
+  ];
+  const csv = '\uFEFF' + rows.map((r) => r.map(esc).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = state.anonymized ? 'tanijaga-audit-log-anonim.csv' : 'tanijaga-audit-log.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('Riwayat audit diunduh (' + a.download + ')');
+}
+
+$('btn-export-log').addEventListener('click', downloadAuditCsv);
+$('btn-export-report-csv').addEventListener('click', downloadAuditCsv);
 
 // Panduan awal: tampil sekali
 try {
@@ -1006,3 +1397,4 @@ document.querySelectorAll('input[name="tier"]').forEach((r) =>
 );
 
 render();
+fetchLiveWeatherSoloRaya();

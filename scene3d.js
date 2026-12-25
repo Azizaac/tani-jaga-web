@@ -66,6 +66,48 @@ function makeGrassBundTexture() {
   return tex;
 }
 
+function makeValleyPatchworkTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#8aa177';
+  ctx.fillRect(0, 0, 512, 512);
+  // Subtle neighboring rice paddy patchwork so the 1 ha cluster sits naturally in a real valley
+  const patches = [
+    [0, 0, 170, 240, '#859c72'],
+    [174, 0, 165, 240, '#90a67c'],
+    [343, 0, 169, 240, '#7f966d'],
+    [0, 246, 210, 266, '#8da479'],
+    [214, 246, 145, 266, '#829a70'],
+    [363, 246, 149, 266, '#92a87e'],
+  ];
+  patches.forEach(([x, y, w, h, col]) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(x, y, w, h);
+  });
+  ctx.strokeStyle = 'rgba(92, 108, 72, 0.45)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, 508, 508);
+  ctx.beginPath();
+  ctx.moveTo(0, 243);
+  ctx.lineTo(512, 243);
+  ctx.moveTo(172, 0);
+  ctx.lineTo(172, 243);
+  ctx.moveTo(341, 0);
+  ctx.lineTo(341, 243);
+  ctx.moveTo(212, 243);
+  ctx.lineTo(212, 512);
+  ctx.moveTo(361, 243);
+  ctx.lineTo(361, 512);
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(9, 9);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 const STAGE_VISUALS = {
   awaltanam: { color: new THREE.Color('#65b83b'), heightScale: 0.46 },
   vegetatif: { color: new THREE.Color('#47942b'), heightScale: 0.85 },
@@ -144,8 +186,9 @@ export function createPaddy3DScene(container, onSelectPlot) {
   const soilTex = makeSoilTexture();
   const solarTex = makeSolarTexture();
   const bundTex = makeGrassBundTexture();
+  const valleyTex = makeValleyPatchworkTexture();
 
-  const matGround = new THREE.MeshStandardMaterial({ color: '#8ea37a', roughness: 0.96, metalness: 0 });
+  const matGround = new THREE.MeshStandardMaterial({ map: valleyTex, roughness: 0.96, metalness: 0 });
   const matBund = new THREE.MeshStandardMaterial({ map: bundTex, roughness: 0.92, metalness: 0 });
   const matMud = new THREE.MeshStandardMaterial({ map: soilTex, roughness: 0.88, metalness: 0.02 });
   const matPvcMain = new THREE.MeshStandardMaterial({ color: '#6b7d87', roughness: 0.45, metalness: 0.1 });
@@ -171,7 +214,7 @@ export function createPaddy3DScene(container, onSelectPlot) {
   const matMetalProbe = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.25, metalness: 0.85 });
 
   // Surrounding distant rice-field valley floor + subtle horizon hills for depth
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), matGround);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), matGround);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -0.35;
   ground.receiveShadow = true;
@@ -179,33 +222,35 @@ export function createPaddy3DScene(container, onSelectPlot) {
 
   const hillMat = new THREE.MeshStandardMaterial({ color: '#789372', roughness: 1, metalness: 0 });
   [
-    [-26, 2.8, -32, 18, 7],
-    [-4, 4.0, -38, 24, 9],
-    [22, 3.2, -34, 20, 8],
+    [-34, 3.2, -46, 22, 8],
+    [-4, 4.6, -54, 30, 11],
+    [30, 3.6, -48, 25, 9],
   ].forEach(([hx, hy, hz, rad, h]) => {
     const hill = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 7), hillMat);
     hill.position.set(hx, hy - 0.5, hz);
-    hill.scale.set(1.6, 1, 0.7);
+    hill.scale.set(1.7, 1, 0.7);
     scene.add(hill);
   });
 
-  // Subtle decorative irrigation canal along the front edge (wide enough for up to 10 plots)
+  // Dynamic irrigation canal positioned cleanly along front edge of active cluster
+  const canalGroup = new THREE.Group();
   const canalBed = new THREE.Mesh(
-    new THREE.BoxGeometry(64, 0.25, 1.8),
+    new THREE.BoxGeometry(110, 0.25, 1.8),
     new THREE.MeshStandardMaterial({ color: '#4f4638', roughness: 0.95 })
   );
-  canalBed.position.set(0, -0.32, 4.9);
-  scene.add(canalBed);
+  canalBed.position.set(0, -0.32, 0);
+  canalGroup.add(canalBed);
 
   const canalWater = new THREE.Mesh(
-    new THREE.PlaneGeometry(64, 1.5),
+    new THREE.PlaneGeometry(110, 1.5),
     new THREE.MeshStandardMaterial({ color: '#2b7a94', roughness: 0.18, metalness: 0.25 })
   );
   canalWater.rotation.x = -Math.PI / 2;
-  canalWater.position.set(0, -0.15, 4.9);
-  scene.add(canalWater);
+  canalWater.position.set(0, -0.15, 0);
+  canalGroup.add(canalWater);
+  scene.add(canalGroup);
 
-  // Dynamic world root rebuilt when scale (1 vs 5) changes
+  // Dynamic world root rebuilt when scale or plot dimensions change
   const worldGroup = new THREE.Group();
   scene.add(worldGroup);
 
@@ -215,12 +260,15 @@ export function createPaddy3DScene(container, onSelectPlot) {
   let gatewayGroup = null;
   let currentLayoutSig = null;
   let currentWorldHalfSpan = 14;
+  let currentMaxDepth = 14;
+  let currentPipeZ = 7.55;
+  let currentFrontEdgeZ = 7.0;
   let currentState = null;
 
   // Camera smooth target transition
   let camAnim = null;
 
-  // Shared rice tuft geometry for InstancedMesh
+  // Shared rice blade geometry for InstancedMesh
   function buildRiceBladeGeometry() {
     const geo = new THREE.ConeGeometry(0.055, 0.72, 4, 1);
     geo.translate(0, 0.36, 0);
@@ -228,9 +276,10 @@ export function createPaddy3DScene(container, onSelectPlot) {
   }
   const sharedBladeGeo = buildRiceBladeGeometry();
 
-  function buildPumpSaung(xPos, hasGateway) {
+  function buildPumpSaung(xPos, pipeZ, hasGateway) {
     const g = new THREE.Group();
-    g.position.set(xPos, 0, 3.15);
+    g.position.set(xPos, 0, pipeZ);
+    g.scale.setScalar(0.8);
 
     // Timber platform & posts
     const base = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.25, 1.8), matWood);
@@ -330,40 +379,40 @@ export function createPaddy3DScene(container, onSelectPlot) {
     worldGroup.add(g);
   }
 
-  function buildPlotUnit(plot, xCenter, plotWidth, plotDepth) {
+  function buildPlotUnit(plot, xCenter, plotWidth, plotDepth, frontEdgeZ, pipeZ) {
     const group = new THREE.Group();
-    const zOffset = (4.9 - plotDepth) / 2; // Selaraskan semua tepi depan petak sejajar pipa induk z=3.15
+    const zOffset = frontEdgeZ - plotDepth / 2; // Semua tepi depan petak sejajar saluran & pipa induk!
     group.position.set(xCenter, 0, zOffset);
 
     // Outer raised earthen bund frame (pematang)
-    const bundThick = 0.36;
-    const bundH = 0.42;
+    const bundThick = 0.26;
+    const bundH = 0.36;
     const bundOuter = new THREE.Mesh(new THREE.BoxGeometry(plotWidth, bundH, plotDepth), matBund);
     bundOuter.position.y = 0.02;
     bundOuter.receiveShadow = true;
     bundOuter.castShadow = true;
     group.add(bundOuter);
 
-    // Recessed wet paddy bed (mud surface at y = 0.24)
-    const innerW = plotWidth - bundThick * 2;
-    const innerD = plotDepth - bundThick * 2;
+    // Recessed wet paddy bed (mud surface at y = 0.22)
+    const innerW = Math.max(0.8, plotWidth - bundThick * 2);
+    const innerD = Math.max(1.2, plotDepth - bundThick * 2);
     const mudBed = new THREE.Mesh(new THREE.BoxGeometry(innerW, 0.14, innerD), matMud);
-    mudBed.position.y = 0.19;
+    mudBed.position.y = 0.17;
     mudBed.receiveShadow = true;
     mudBed.userData.plotId = plot.id;
     group.add(mudBed);
     pickTargets.push(mudBed);
 
     // Selection highlight ring around bund top
-    const ringGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(plotWidth + 0.06, 0.08, plotDepth + 0.06));
+    const ringGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(plotWidth + 0.08, 0.1, plotDepth + 0.08));
     const selRing = new THREE.LineSegments(
       ringGeo,
-      new THREE.LineBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0 })
+      new THREE.LineBasicMaterial({ color: '#0284c7', transparent: true, opacity: 0 })
     );
-    selRing.position.y = 0.28;
+    selRing.position.y = 0.25;
     group.add(selRing);
 
-    // Dynamic paddy water sheet (rises above mud y=0.26 when >0 cm, drops underneath when <=0 cm)
+    // Dynamic paddy water sheet (rises/falls with AWD water level)
     const waterMat = new THREE.MeshStandardMaterial({
       color: '#2287a8',
       roughness: 0.14,
@@ -372,16 +421,16 @@ export function createPaddy3DScene(container, onSelectPlot) {
       opacity: 0.84,
     });
     const waterPlane = new THREE.Mesh(new THREE.BoxGeometry(innerW - 0.04, 0.06, innerD - 0.04), waterMat);
-    waterPlane.position.y = 0.24;
+    waterPlane.position.y = 0.22;
     waterPlane.receiveShadow = true;
     waterPlane.userData.plotId = plot.id;
     group.add(waterPlane);
     pickTargets.push(waterPlane);
 
-    // Instanced rice stalks scaled cleanly to plot dimensions (lighter count & shadow pass on mobile)
+    // Instanced rice stalks scaled evenly across true 1:1 metric plot area
     const density = isMobile ? 0.65 : 1;
-    const cols = Math.max(5, Math.min(14, Math.round(innerW * 3 * density)));
-    const rows = Math.max(6, Math.min(14, Math.round(innerD * 2.5 * density)));
+    const cols = Math.max(4, Math.min(14, Math.round(innerW * 2.4 * density)));
+    const rows = Math.max(8, Math.min(26, Math.round(innerD * 1.9 * density)));
     const vis = STAGE_VISUALS[plot.stageId] || STAGE_VISUALS.vegetatif;
     const bladeMat = new THREE.MeshStandardMaterial({
       color: vis.color.clone(),
@@ -396,20 +445,20 @@ export function createPaddy3DScene(container, onSelectPlot) {
     let idx = 0;
     for (let c = 0; c < cols; c++) {
       for (let r = 0; r < rows; r++) {
-        const bx = -innerW / 2 + 0.28 + (c / Math.max(1, cols - 1)) * Math.max(0.2, innerW - 0.56);
+        const bx = -innerW / 2 + 0.3 + (c / Math.max(1, cols - 1)) * Math.max(0.2, innerW - 0.6);
         const bz = -innerD / 2 + 0.32 + (r / Math.max(1, rows - 1)) * Math.max(0.2, innerD - 0.64);
         for (let b = 0; b < 2; b++) {
           const ox = bx + (b === 0 ? -0.04 : 0.04) + (Math.random() - 0.5) * 0.05;
           const oz = bz + (Math.random() - 0.5) * 0.06;
           const rotZ = (b === 0 ? -0.14 : 0.14) + (Math.random() - 0.5) * 0.08;
           const rotX = (Math.random() - 0.5) * 0.16;
-          const scaleY = (0.78 + Math.random() * 0.34) * vis.heightScale;
+          const scaleY = (0.82 + Math.random() * 0.28) * vis.heightScale;
           dummy.position.set(ox, 0.25, oz);
           dummy.rotation.set(rotX, Math.random() * Math.PI, rotZ);
           dummy.scale.set(1, scaleY, 1);
           dummy.updateMatrix();
           riceInst.setMatrixAt(idx, dummy.matrix);
-          baseTransforms.push({ ox, oz, rotX, rotY: dummy.rotation.y, rotZ, scaleY, phase: ox * 0.9 + oz * 0.7 });
+          baseTransforms.push({ ox, oy: 0.25, oz, rotX, rotY: dummy.rotation.y, rotZ, scaleY, phase: ox * 0.9 + oz * 0.7 });
           idx++;
         }
       }
@@ -422,9 +471,9 @@ export function createPaddy3DScene(container, onSelectPlot) {
     const nodeCount = Math.min(3, hw.nodes || 1);
     const soilCount = Math.min(4, hw.soilProbes || 1);
     const frontLocalZ = plotDepth / 2;
-    const pipeLocalZ = 3.15 - zOffset;
-    const branchLen = Math.max(0.95, pipeLocalZ - (frontLocalZ - 0.4));
-    const valveLocalZ = pipeLocalZ - 0.4;
+    const pipeLocalZ = pipeZ - zOffset;
+    const branchLen = Math.max(0.85, pipeLocalZ - (frontLocalZ - 0.38));
+    const valveLocalZ = pipeLocalZ - 0.36;
 
     const valveLedMats = [];
     const splashRings = [];
@@ -490,7 +539,7 @@ export function createPaddy3DScene(container, onSelectPlot) {
       splashRings.push(splashRing);
       splashMats.push(splashMat);
 
-      // Transparent Cutaway AWD Observation Tube per node
+      // Transparent Cutaway AWD Observation Tube
       const awdX = nodeCount === 1 ? Math.max(0.55, innerW / 2 - 0.38) : slotCenterX + 0.45;
       const awdZ = frontLocalZ - 0.72;
       if (n === 0) {
@@ -526,10 +575,11 @@ export function createPaddy3DScene(container, onSelectPlot) {
       awdGroup.add(awdCap);
       group.add(awdGroup);
 
-      // Solar IoT Node Pole (Box IP65 + Solar 10Wp + PIR + Mic)
-      const nodeX = nodeCount === 1 ? plotWidth / 2 - 0.28 : slotCenterX + 0.72;
+      // Solar IoT Node Pole (Box IP65 + Solar 10Wp)
+      const nodeX = nodeCount === 1 ? plotWidth / 2 - 0.24 : slotCenterX + 0.68;
       const nodeGroup = new THREE.Group();
-      nodeGroup.position.set(Math.min(plotWidth / 2 - 0.25, nodeX), 0.22, frontLocalZ - 0.1);
+      nodeGroup.position.set(Math.min(plotWidth / 2 - 0.22, nodeX), 0.2, frontLocalZ - 0.08);
+      nodeGroup.scale.setScalar(0.8);
 
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 1.85, 10), matPole);
       pole.position.y = 0.92;
@@ -553,12 +603,12 @@ export function createPaddy3DScene(container, onSelectPlot) {
       group.add(nodeGroup);
     }
 
-    // Visible Soil Moisture Probes planted across the plot (1 probe per 2.500 m2!)
+    // Visible Soil Moisture Probes distributed realistically along plot length (1 probe per 2.500 m²)
     for (let s = 0; s < soilCount; s++) {
-      const fx = soilCount === 1 ? 0.15 : -innerW * 0.34 + (s / (soilCount - 1)) * innerW * 0.68;
-      const fz = s % 2 === 0 ? innerD * 0.16 : -innerD * 0.18;
+      const fx = soilCount === 1 ? 0.08 : (s % 2 === 0 ? -innerW * 0.22 : innerW * 0.22);
+      const fz = soilCount === 1 ? frontLocalZ - Math.min(2.2, innerD * 0.24) : -innerD * 0.32 + (s / (soilCount - 1)) * innerD * 0.64;
       const probeGroup = new THREE.Group();
-      probeGroup.position.set(fx, 0.25, fz);
+      probeGroup.position.set(fx, 0.23, fz);
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.07), matSoilProbe);
       head.position.y = 0.15;
       const prong1 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.18, 6), matMetalProbe);
@@ -574,6 +624,9 @@ export function createPaddy3DScene(container, onSelectPlot) {
     plotMeshes.set(plot.id, {
       group,
       xCenter,
+      plotWidth,
+      plotDepth,
+      frontEdgeZ,
       branchWorldX: xCenter + primaryBranchX,
       awdWorldX: xCenter + primaryAwdX,
       awdWorldZ: zOffset + primaryAwdZ,
@@ -631,13 +684,21 @@ export function createPaddy3DScene(container, onSelectPlot) {
     flowDroplets.length = 0;
     gatewayGroup = null;
 
+    // Skala metrik 1:1 seragam pada lebar (X) & panjang (Z): 1 meter = 0,14 unit 3D!
+    // Petak 20×100 m tampil memanjang 1:5 proporsional, petak 15×60 m tampak jauh lebih kecil dari 30×100 m.
     const plots = state.plots;
-    const gap = 0.35;
+    const M_TO_WORLD = 0.14;
+    const gap = 0.32;
     const dims = plots.map((p) => ({
-      w: Math.max(2.6, Math.min(6.4, (p.widthM || 20) * 0.165)),
-      d: Math.max(3.2, Math.min(6.2, (p.lengthM || 100) * 0.048)),
+      w: Math.max(1.5, Math.min(24, (p.widthM || 20) * M_TO_WORLD)),
+      d: Math.max(2.2, Math.min(28, (p.lengthM || 100) * M_TO_WORLD)),
     }));
     const totalW = dims.reduce((s, x) => s + x.w, 0) + Math.max(0, plots.length - 1) * gap;
+    const maxD = dims.reduce((m, x) => Math.max(m, x.d), 6);
+    const frontEdgeZ = maxD / 2;
+    const pipeZ = frontEdgeZ + 0.62;
+    canalGroup.position.set(0, 0, pipeZ + 1.45);
+
     let cursorX = -totalW / 2;
     const centers = dims.map((dim) => {
       const cx = cursorX + dim.w / 2;
@@ -646,21 +707,21 @@ export function createPaddy3DScene(container, onSelectPlot) {
     });
 
     // Pump house saung at left end of main pipe
-    const saungX = -totalW / 2 - 2.35;
-    buildPumpSaung(saungX, state.scale === 'komunitas');
+    const saungX = -totalW / 2 - 2.1;
+    buildPumpSaung(saungX, pipeZ, state.scale === 'komunitas');
 
     // Continuous 2" PVC Main Pipe from pump outlet across all plots
-    const pipeStartX = saungX + 1.1;
-    const pipeEndX = totalW / 2 + 0.4;
+    const pipeStartX = saungX + 0.9;
+    const pipeEndX = totalW / 2 + 0.35;
     const mainLen = pipeEndX - pipeStartX;
     const mainPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, mainLen, 14), matPvcMain);
     mainPipe.rotation.z = Math.PI / 2;
-    mainPipe.position.set((pipeStartX + pipeEndX) / 2, 0.36, 3.15);
+    mainPipe.position.set((pipeStartX + pipeEndX) / 2, 0.36, pipeZ);
     mainPipe.castShadow = true;
     worldGroup.add(mainPipe);
 
     plots.forEach((plot, i) => {
-      buildPlotUnit(plot, centers[i], dims[i].w, dims[i].d);
+      buildPlotUnit(plot, centers[i], dims[i].w, dims[i].d, frontEdgeZ, pipeZ);
     });
 
     const dropGeo = new THREE.SphereGeometry(0.095, 10, 10);
@@ -668,12 +729,24 @@ export function createPaddy3DScene(container, onSelectPlot) {
     for (let i = 0; i < 14; i++) {
       const m = new THREE.Mesh(dropGeo, dropMat);
       m.visible = false;
-      m.userData = { phase: i / 14, pipeStartX };
+      m.userData = { phase: i / 14, pipeStartX, pipeZ };
       worldGroup.add(m);
       flowDroplets.push(m);
     }
 
-    currentWorldHalfSpan = totalW / 2 + 4.4;
+    currentWorldHalfSpan = totalW / 2 + 2.8;
+    currentMaxDepth = maxD;
+    currentFrontEdgeZ = frontEdgeZ;
+    currentPipeZ = pipeZ;
+
+    // Fit sun shadow frustum dynamically to real metric cluster size
+    const shHalf = Math.max(22, currentWorldHalfSpan + 6, maxD + 6);
+    sunLight.shadow.camera.left = -shHalf;
+    sunLight.shadow.camera.right = shHalf;
+    sunLight.shadow.camera.top = shHalf;
+    sunLight.shadow.camera.bottom = -shHalf;
+    sunLight.shadow.camera.updateProjectionMatrix();
+
     currentLayoutSig = layoutSignature(state);
     setCameraPreset('overview', state);
   }
@@ -702,7 +775,7 @@ export function createPaddy3DScene(container, onSelectPlot) {
       refs.bladeMat.color.copy(vis.color);
       refs.stageHeightScale = vis.heightScale;
 
-      // Surface paddy water plane height: visible above mud (y=0.27..0.38) when > 0 cm
+      // Surface water plane reflects AWD water level
       if (plot.paddyWaterCm > 0) {
         refs.waterPlane.visible = true;
         refs.waterPlane.position.y = 0.25 + Math.min(0.14, (plot.paddyWaterCm / 10) * 0.14);
@@ -726,6 +799,9 @@ export function createPaddy3DScene(container, onSelectPlot) {
         if (plot.pipeLeakDetected || (plot.valveOpen && plot.flowRateLpm < 2)) {
           ledMat.color.set('#f87171');
           ledMat.emissive.set('#b91c1c');
+        } else if (plot.manualBypass) {
+          ledMat.color.set('#f59e0b');
+          ledMat.emissive.set('#b45309');
         } else if (plot.valveOpen) {
           ledMat.color.set('#38bdf8');
           ledMat.emissive.set('#0284c7');
@@ -749,26 +825,29 @@ export function createPaddy3DScene(container, onSelectPlot) {
 
     if (preset === 'overview') {
       const count = st.plots.length;
-      const aspect = Math.max(0.7, camera.aspect || 1);
-      const halfSpan = Math.max(5.2, currentWorldHalfSpan);
+      const aspect = Math.max(0.75, camera.aspect || 1);
+      const halfSpan = Math.max(4.8, currentWorldHalfSpan + 1.2);
       const fovRad = (camera.fov * Math.PI) / 180;
-      const fitDist = Math.max(10.5, halfSpan / (Math.tan(fovRad / 2) * aspect) + 3.2);
-      const height = count === 1 ? 6.4 : Math.min(28, fitDist * 0.44);
-      const centerX = -1.0;
-      toPos.set(centerX + (count === 1 ? 1.8 : 0.4), height, fitDist);
-      toTarget.set(centerX, 0.4, 0.6);
+      const distByWidth = halfSpan / (Math.tan(fovRad / 2) * aspect);
+      const distByDepth = (currentMaxDepth * 0.72) / Math.tan(fovRad / 2);
+      const fitDist = Math.max(12.5, distByWidth * 1.04, distByDepth * 0.92);
+      const height = Math.min(36, fitDist * 0.62);
+      const centerX = count === 1 ? -0.8 : -1.5;
+      toPos.set(centerX + (count === 1 ? 2.2 : 0.6), height, currentFrontEdgeZ + fitDist * 0.68);
+      toTarget.set(centerX, 0.25, 0.6);
     } else if (preset === 'focus') {
-      toPos.set(ax + 2.8, 5.2, 6.8);
-      toTarget.set(ax, 0.5, 0.5);
+      const dFocus = refs ? refs.plotDepth : currentMaxDepth;
+      toPos.set(ax + 3.6, 5.8, currentFrontEdgeZ + 5.6);
+      toTarget.set(ax, 0.35, currentFrontEdgeZ - Math.min(4.2, dFocus * 0.38));
     } else if (preset === 'valve') {
       const bx = refs ? refs.branchWorldX : ax;
-      toPos.set(bx + 1.4, 2.3, 5.4);
-      toTarget.set(bx, 0.45, 2.75);
+      toPos.set(bx + 1.4, 2.2, currentPipeZ + 2.2);
+      toTarget.set(bx, 0.45, currentPipeZ - 0.35);
     } else if (preset === 'awd') {
-      const awx = refs ? refs.awdWorldX : ax + 1.15;
-      const awz = refs ? refs.awdWorldZ : 1.65;
-      toPos.set(awx + 1.8, 2.1, awz + 2.0);
-      toTarget.set(awx, 0.55, awz);
+      const awx = refs ? refs.awdWorldX : ax + 0.8;
+      const awz = refs ? refs.awdWorldZ : currentFrontEdgeZ - 0.72;
+      toPos.set(awx + 1.6, 1.9, awz + 1.9);
+      toTarget.set(awx, 0.5, awz);
     }
 
     if (reducedMotion) {
@@ -866,7 +945,7 @@ export function createPaddy3DScene(container, onSelectPlot) {
           const hMult = refs.stageHeightScale ? refs.stageHeightScale / (STAGE_VISUALS[plot.initialStageId]?.heightScale || 0.85) : 1;
           for (let i = 0; i < bt.length; i++) {
             const item = bt[i];
-            swayDummy.position.set(item.ox, 0.25, item.oz);
+            swayDummy.position.set(item.ox, item.oy || 0.25, item.oz);
             swayDummy.rotation.set(
               item.rotX + Math.sin(elapsed * 2.1 + item.phase) * windAmp,
               item.rotY,
@@ -896,14 +975,15 @@ export function createPaddy3DScene(container, onSelectPlot) {
         }
         drop.visible = true;
         const startX = drop.userData.pipeStartX;
+        const pZ = drop.userData.pipeZ || currentPipeZ;
         const branchX = activeFlowRefs.branchWorldX;
         const p = (drop.userData.phase + elapsed * 0.45) % 1;
         if (p < 0.78) {
           const u = p / 0.78;
-          drop.position.set(startX + (branchX - startX) * u, 0.42, 3.15);
+          drop.position.set(startX + (branchX - startX) * u, 0.42, pZ);
         } else {
           const v = (p - 0.78) / 0.22;
-          drop.position.set(branchX, 0.42 - v * 0.08, 3.15 - v * 1.25);
+          drop.position.set(branchX, 0.42 - v * 0.08, pZ - v * 1.1);
         }
       });
     }

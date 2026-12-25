@@ -1,0 +1,10 @@
+{
+  "name": "TaniJaga — Irigasi Pintar Padi Sawah",
+  "short_name": "TaniJaga",
+  "description": "Sistem irigasi pipa Safe AWD 5 fase tenaga surya untuk kelompok tani padi sawah.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#eef2ed",
+  "theme_color": "#1d6b3a",
+  "lang": "id"
+}

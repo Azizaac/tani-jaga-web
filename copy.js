@@ -1,4 +1,4 @@
-// Bahasa awam untuk UI: menerjemahkan keputusan engine ke kalimat yang dipahami petani.
+// Bahasa awam untuk UI produksi Padi Sawah: menerjemahkan keputusan engine ke kalimat yang dipahami petani.
 (function (root) {
   'use strict';
 
@@ -23,6 +23,7 @@
     DRAIN_WARNING: { label: 'Air berlebih', tone: 'warn' },
     CHECK_SENSOR: { label: 'Cek alat', tone: 'warn' },
     STOP_ANOMALY: { label: 'Ada masalah', tone: 'danger' },
+    MANUAL_BYPASS: { label: 'Bypass manual', tone: 'warn' },
   };
 
   function plotStatus(action, valveOpen) {
@@ -30,22 +31,45 @@
     return STATUS[action] || { label: 'Aman', tone: 'ok' };
   }
 
-  function headline(action, name, minutes) {
+  function formatDuration(minutes) {
+    const m = Math.max(1, Math.round(minutes));
+    if (m < 60) return m + ' menit';
+    const h = Math.floor(m / 60);
+    const rem = m % 60;
+    return rem ? h + ' jam ' + rem + ' mnt' : h + ' jam';
+  }
+
+  function formatVolume(liters) {
+    if (liters >= 1000) {
+      return (liters / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' m³ (' + Math.round(liters).toLocaleString('id-ID') + ' L)';
+    }
+    return Math.round(liters).toLocaleString('id-ID') + ' L';
+  }
+
+  function headline(action, name, minutes, liters) {
     switch (action) {
-      case 'IRRIGATE':
-        return name + ' perlu diairi sekitar ' + minutes + ' menit.';
+      case 'IRRIGATE': {
+        const vol = liters
+          ? liters >= 1000
+            ? ' (±' + (liters / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' m³)'
+            : ' (' + Math.round(liters).toLocaleString('id-ID') + ' L)'
+          : '';
+        return name + ' perlu diairi sekitar ' + formatDuration(minutes) + vol + '.';
+      }
       case 'HOLD':
         return 'Air di ' + name + ' masih cukup. Belum perlu diairi.';
       case 'HOLD_HARVEST':
         return name + ' sedang dikeringkan jelang panen. Jangan diairi dulu.';
       case 'DELAY_RAIN':
-        return 'Sebentar lagi hujan deras. Pengairan ' + name + ' ditunda dulu.';
+        return 'Prakiraan hujan deras. Pengairan ' + name + ' ditunda dulu.';
       case 'DRAIN_WARNING':
-        return 'Air di ' + name + ' terlalu banyak. Buka saluran buang.';
+        return 'Air di ' + name + ' terlalu banyak. Buka saluran pembuangan.';
       case 'CHECK_SENSOR':
-        return 'Angka alat di ' + name + ' tidak wajar. Cek alatnya dulu.';
+        return 'Angka sensor di ' + name + ' tidak wajar. Periksa sensor dulu.';
       case 'STOP_ANOMALY':
-        return 'Ada masalah di pipa atau pompa ' + name + '. Cek ke lapangan.';
+        return 'Terdeteksi kendala di pipa atau pompa ' + name + '. Periksa di lapangan.';
+      case 'MANUAL_BYPASS':
+        return name + ' sedang memakai keran bypass manual. Kontrol katup otomatis ditahan.';
       default:
         return name + ' dalam kondisi aman.';
     }
@@ -57,7 +81,7 @@
     return rounded < 0 ? '-Rp' + abs : 'Rp' + abs;
   }
 
-  const api = { describeWater, describeMoisture, plotStatus, headline, rupiah };
+  const api = { describeWater, describeMoisture, formatDuration, formatVolume, plotStatus, headline, rupiah };
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;

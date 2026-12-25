@@ -1,4 +1,4 @@
-// Kalkulator BOM & Model Bisnis TaniJaga: fokus penuh irigasi pipa Safe AWD tenaga surya (acuan harga eceran marketplace Indonesia 2026).
+// Kalkulator BOM & Model Bisnis TaniJaga: fokus penuh Padi Sawah Safe AWD tenaga surya (harga eceran pasar Indonesia 2026).
 (function (root) {
   'use strict';
 
@@ -35,7 +35,7 @@
       extraClusterCost: 0,
       extraClusterLabel: 'Kontrol penuh lewat aplikasi web & persetujuan petani (human-in-the-loop)',
       pros: ['Probe stainless IP68 cor resin tahan rendam lumpur bertahun-tahun.', 'Kabel RS485 Modbus stabil ditarik puluhan meter tanpa noise.', 'Seluruh komponen utama kelas industri tahan cuaca ekstrem.'],
-      cons: ['Investasi awal jauh lebih tinggi (cocok untuk BUMDes, CSR, atau klaster besar).', 'Waktu pengadaan sensor RS485 lebih lama dibanding tipe standar.'],
+      cons: ['Investasi awal lebih tinggi (cocok untuk BUMDes, CSR, atau klaster besar).', 'Waktu pengadaan sensor RS485 lebih lama dibanding tipe standar.'],
     },
   };
 
@@ -64,26 +64,21 @@
     },
   };
 
-  // Aturan skala sensor per petak (1 sumber kebenaran untuk pricing, UI & 3D):
-  // - 1 sensor tanah per 2.500 m2 (0,25 ha) agar perbedaan kering/basah petak luas terbaca merata
-  // - 1 node lengkap (ESP32+Surya + tabung air + katup cabang) per 5.000 m2 (0,5 ha)
+  // Aturan skala sensor per petak padi (1 sumber kebenaran untuk pricing, UI & 3D):
+  // - 1 sensor tanah per 2.500 m2 (0,25 ha)
+  // - 1 node lengkap (ESP32+Surya + tabung air AWD + katup cabang) per 5.000 m2 (0,5 ha)
   function calcPlotHardware(areaM2) {
     const safeArea = Math.max(100, areaM2 || 2000);
     const soilProbes = Math.max(1, Math.ceil(safeArea / 2500));
     const nodes = Math.max(1, Math.ceil(safeArea / 5000));
-    return {
-      nodes,
-      soilProbes,
-      waterTubes: nodes,
-      valves: nodes,
-    };
+    return { nodes, soilProbes, waterTubes: nodes, valves: nodes };
   }
 
   function normalizePlotSpecs(baseScale, opts) {
     if (Array.isArray(opts.plotSpecs) && opts.plotSpecs.length > 0) {
       return opts.plotSpecs.slice(0, 10).map((p, idx) => {
-        const widthM = Math.max(8, Math.min(120, parseInt(p.widthM, 10) || 20));
-        const lengthM = Math.max(15, Math.min(200, parseInt(p.lengthM, 10) || 100));
+        const widthM = Math.max(8, Math.min(250, parseInt(p.widthM, 10) || 20));
+        const lengthM = Math.max(15, Math.min(300, parseInt(p.lengthM, 10) || 100));
         const areaM2 = widthM * lengthM;
         return {
           id: p.id || 'sawah' + (idx + 1),
@@ -129,7 +124,6 @@
     const sponsorPipe = Boolean(opts.sponsorPipe);
     const splitMode = opts.splitMode === 'equal' ? 'equal' : 'proportional';
 
-    // Total jumlah sensor & node dari seluruh petak (otomatis naik jika ada petak besar >0,25 ha / >0,5 ha)
     const totalNodes = plotSpecs.reduce((s, p) => s + p.hw.nodes, 0);
     const totalSoilProbes = plotSpecs.reduce((s, p) => s + p.hw.soilProbes, 0);
     const totalWaterTubes = plotSpecs.reduce((s, p) => s + p.hw.waterTubes, 0);
@@ -144,6 +138,7 @@
       plots,
       totalNodes,
       totalSoilProbes,
+      totalWaterTubes,
       pipeMeters,
       totalAreaM2,
       totalAreaHa,
@@ -155,21 +150,19 @@
       farmersCount: farmers + ' petani (' + totalAreaM2.toLocaleString('id-ID') + ' m²)',
     };
 
-    // --- A. Rincian Field Node & Sensor (mengikuti luas tiap petak!) ---
     const mcuName = scale.hasGateway ? 'ESP32 DevKit + Modul LoRa SX1278 Ra-02' : 'ESP32 DevKit (kontroler utama)';
     const mcuPrice = scale.hasGateway ? 195000 : 95000;
 
     const iotNodeItems = [
       { group: 'A. Perangkat IoT & Sensor Lapangan', name: mcuName + ' (1 node per 0,5 ha)', qty: totalNodes, unit: 'unit', unitPrice: mcuPrice, subtotal: mcuPrice * totalNodes },
       { group: 'A. Perangkat IoT & Sensor Lapangan', name: 'Sensor tanah: ' + tier.soilSensor.name + ' (1 per 0,25 ha)', qty: totalSoilProbes, unit: 'unit', unitPrice: tier.soilSensor.price, subtotal: tier.soilSensor.price * totalSoilProbes },
-      { group: 'A. Perangkat IoT & Sensor Lapangan', name: 'Sensor tinggi air: ' + tier.waterSensor.name + ' (1 per 0,5 ha)', qty: totalWaterTubes, unit: 'unit', unitPrice: tier.waterSensor.price, subtotal: tier.waterSensor.price * totalWaterTubes },
+      { group: 'A. Perangkat IoT & Sensor Lapangan', name: 'Sensor tinggi air AWD: ' + tier.waterSensor.name + ' (1 per 0,5 ha)', qty: totalWaterTubes, unit: 'unit', unitPrice: tier.waterSensor.price, subtotal: tier.waterSensor.price * totalWaterTubes },
       { group: 'A. Perangkat IoT & Sensor Lapangan', name: 'Katup otomatis: ' + tier.valveUnit.name + ' (1 per 0,5 ha)', qty: totalValves, unit: 'unit', unitPrice: tier.valveUnit.price, subtotal: tier.valveUnit.price * totalValves },
       { group: 'A. Perangkat IoT & Sensor Lapangan', name: 'Daya & box: ' + tier.powerBox.name, qty: totalNodes, unit: 'paket', unitPrice: tier.powerBox.price, subtotal: tier.powerBox.price * totalNodes },
     ];
     const nodesTotalCogs = iotNodeItems.reduce((sum, i) => sum + i.subtotal, 0);
     const nodeUnitCogs = Math.round(nodesTotalCogs / plots);
 
-    // --- B. Perangkat Bersama 1 Jalur Pipa ---
     const iotSharedItems = [
       {
         group: 'B. Perangkat Bersama (1 Jalur Pipa)',
@@ -194,7 +187,6 @@
     const sharedHardwareCogs = iotSharedItems.reduce((sum, i) => sum + i.subtotal, 0);
     const totalIotCogs = nodesTotalCogs + sharedHardwareCogs;
 
-    // --- C. Infrastruktur Pipa & Mekanikal ---
     let pipeItems;
     if (isStandalone && totalValves === 1) {
       const pipe1Sticks = Math.ceil(pipeMeters / 4);
@@ -209,7 +201,7 @@
       const pipe1Sticks = totalValves * 2;
       pipeItems = [
         { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Pipa PVC AW 2" Rucika (pipa induk ' + pipeMeters + ' m sesuai lebar lahan)', qty: pipe2Sticks, unit: 'btg (4m)', unitPrice: 120000, subtotal: pipe2Sticks * 120000 },
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Pipa PVC AW 1" Rucika (cabang katup, bypass & tabung air)', qty: pipe1Sticks, unit: 'btg (4m)', unitPrice: 55000, subtotal: pipe1Sticks * 55000 },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Pipa PVC AW 1" Rucika (cabang katup, bypass & tabung air AWD)', qty: pipe1Sticks, unit: 'btg (4m)', unitPrice: 55000, subtotal: pipe1Sticks * 55000 },
         { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Screen Filter Irigasi 2" (pangkal pipa induk)', qty: 1, unit: 'unit', unitPrice: 300000, subtotal: 300000 },
         { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Stop Kran Manual PVC 1" (bypass darurat tiap titik katup)', qty: totalValves, unit: 'unit', unitPrice: 50000, subtotal: totalValves * 50000 },
         { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Fitting PVC, Tee Reducer, Watermur 1", Lem & Seal Tape', qty: totalValves, unit: 'set', unitPrice: 130000, subtotal: totalValves * 130000 },
@@ -217,7 +209,6 @@
     }
     const pipeCost = pipeItems.reduce((sum, i) => sum + i.subtotal, 0);
 
-    // --- D. Instalasi & Pelatihan ---
     const installCost = isStandalone && totalNodes === 1 ? 450000 : totalNodes * 300000;
     const installItems = [
       { group: 'D. Instalasi & Pelatihan', name: 'Pemasangan pipa/node, kalibrasi sensor & pelatihan petani', qty: totalNodes, unit: 'node', unitPrice: Math.round(installCost / totalNodes), subtotal: installCost },
@@ -249,7 +240,6 @@
     const buyYear2Net = buyAiMonthlyTotal * 12 - buyAnnualOpex;
     const buyYear3Net = buyAiMonthlyTotal * 12 - buyAnnualOpex;
 
-    // --- Pembagian Per Petak / Pemilik ---
     const farmerPipeBurden = sponsorPipe ? 0 : pipeCost;
 
     const perPlotShares = plotSpecs.map((p, idx) => {
