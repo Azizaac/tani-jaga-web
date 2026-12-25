@@ -62,9 +62,9 @@ const manMed = calculatePackage('mandiri', 'medium');
 assert.ok(komEko.bom.totalIotCogs < komMed.bom.totalIotCogs);
 assert.ok(komMed.bom.totalIotCogs < komPro.bom.totalIotCogs);
 
-// 20. Komunitas medium BOM matches verified Rp18,990,000 total (12,090,000 IoT + 5,400,000 Pipa + 1,500,000 Pasang)
-assert.strictEqual(komMed.bom.totalIotCogs, 12090000);
-assert.strictEqual(komMed.bom.totalWithPipeAndInstall, 18990000);
+// 20. Komunitas medium BOM matches verified Tokped/Shopee Des 2026 Rp19,575,000 total (12,615,000 IoT + 5,460,000 Pipa + 1,500,000 Pasang)
+assert.strictEqual(komMed.bom.totalIotCogs, 12615000);
+assert.strictEqual(komMed.bom.totalWithPipeAndInstall, 19575000);
 
 // 21. Komunitas lebih hemat per sawah daripada Mandiri (shared 4G Gateway & Flow Meter)
 assert.ok(komMed.bom.iotCogsPerPlot < manMed.bom.iotCogsPerPlot);

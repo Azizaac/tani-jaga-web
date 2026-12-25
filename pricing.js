@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
 
+  // Acuan harga eceran riset pasar Tokopedia & Shopee (Desember 2026)
   const SENSOR_TIERS = {
     ekonomis: {
       id: 'ekonomis',
@@ -10,12 +11,12 @@
       lifespan: '3–6 bulan',
       recommended: false,
       badge: 'Uji Coba',
-      soilSensor: { name: 'Capacitive V2.0 lapis resin epoxy', price: 25000 },
-      waterSensor: { name: 'Ultrasonik JSN-SR04T v3.0 (blind zone 25 cm)', price: 85000 },
-      valveUnit: { name: 'Motorized Valve standar 3/4" + Relay', price: 290000 },
-      flowSensor: { name: 'Flow Sensor plastik YF-S201', price: 35000 },
-      pestNode: { name: 'PIR AM312 + Mic analog sederhana', price: 55000 },
-      powerBox: { name: 'Solar 10Wp + LiFePO4 6Ah + Box IP65 + Tiang/Kabel', price: 800000 },
+      soilSensor: { name: 'Capacitive V2.0 lapis resin epoxy', price: 25000 }, // Tokped Rp9,5–14,3rb + resin/kabel
+      waterSensor: { name: 'Ultrasonik JSN-SR04T v3.0 (blind zone 25 cm)', price: 70000 }, // Tokped Rp58–74rb (2rb+ terjual)
+      valveUnit: { name: 'Motorized Ball Valve 3/4" DC 12V + Relay', price: 405000 }, // Tokped/Shopee DN20 12V Rp385rb + Relay 2ch Rp20rb
+      flowSensor: { name: 'Flow Sensor plastik YF-S201', price: 35000 }, // Tokped Rp29,4–47rb (6rb–9rb+ terjual)
+      pestNode: { name: 'PIR AM312 + Mic analog (MAX4466)', price: 40000 }, // AM312 Rp15rb + MAX4466 Rp15rb + casing/kabel Rp10rb
+      powerBox: { name: 'Solar 10Wp + SCC 10A + LiFePO4 6Ah + Box IP65 + Tiang/Kabel', price: 590000 }, // Solar Rp130rb + SCC Rp55rb + LiFePO4 6Ah Rp200rb + Box Rp85rb + Tiang/Kabel/Buck Rp120rb
       extraClusterCost: 0,
       extraClusterLabel: 'Tanpa kamera (verifikasi foto petani di app)',
       pros: ['Modal awal paling murah untuk uji fungsi lapangan.', 'Cukup untuk demo prototipe atau riset singkat 1 musim.'],
@@ -31,12 +32,12 @@
       lifespan: '2–3 tahun',
       recommended: true,
       badge: 'Rekomendasi',
-      soilSensor: { name: 'DFRobot Gravity Capacitive tahan korosi', price: 200000 },
-      waterSensor: { name: 'Ultrasonik A02YYUW IP67 (blind zone 3 cm)', price: 220000 },
-      valveUnit: { name: 'Brass Motorized Ball Valve 1" 12V + Relay', price: 440000 },
-      flowSensor: { name: 'Brass Flow Sensor YF-B10 1" (kuningan)', price: 220000 },
-      pestNode: { name: 'PIR AM312 + Mic INMP441 IP65 + membran ePTFE', price: 100000 },
-      powerBox: { name: 'Solar 10Wp + SCC + LiFePO4 6Ah + Box IP65 + Tiang/Kabel', price: 850000 },
+      soilSensor: { name: 'DFRobot Gravity Capacitive tahan korosi (SEN0193)', price: 180000 }, // Tokped/Shopee Rp175–189rb (100+ terjual)
+      waterSensor: { name: 'Ultrasonik A02YYUW IP67 (blind zone 3 cm)', price: 395000 }, // Tokped Rp395rb (750+ terjual); Shopee Rp330–445rb
+      valveUnit: { name: 'Brass Motorized Ball Valve 1" DC 12V + Relay', price: 445000 }, // Tokped/Shopee DN25 12V Rp425rb + Relay 2ch Rp20rb
+      flowSensor: { name: 'Brass Flow Sensor YF-B10 1" (kuningan)', price: 165000 }, // Tokped Rp138,5–175,6rb (100+ terjual)
+      pestNode: { name: 'PIR AM312 + Mic INMP441 IP65 + membran ePTFE', price: 90000 }, // AM312 Rp15rb + INMP441 Rp48rb + housing/ePTFE Rp27rb
+      powerBox: { name: 'Solar 10Wp Mono + SCC Lithium + LiFePO4 6Ah BMS + Box IP65 + Tiang/Kabel', price: 800000 }, // Solar Rp150rb + SCC Rp75rb + LiFePO4 6Ah BMS Rp300rb + Box Rp135rb + Tiang/Kabel/Buck Rp140rb
       extraClusterCost: 0,
       extraClusterLabel: 'Tanpa kamera malam (verifikasi foto petani di app)',
       pros: ['A02YYUW non-kontak anti-lumpur dengan blind zone hanya 3 cm.', 'Katup dan flow meter kuningan tahan panas dan air keruh sawah.', 'Seimbang antara harga sewa terjangkau dan umur pakai 2–3 tahun.'],
@@ -52,15 +53,15 @@
       lifespan: '3–5+ tahun',
       recommended: false,
       badge: 'Tahan Lama',
-      soilSensor: { name: 'Industrial Soil Moisture & Temp RS485 IP68 + MAX485', price: 715000 },
-      waterSensor: { name: 'Ultrasonik A02YYUW IP67 (atau opsi QDY30A IP68)', price: 250000 },
-      valveUnit: { name: 'Brass Motorized Ball Valve 1" 12V IP67 + Relay', price: 440000 },
-      flowSensor: { name: 'Brass Flow Sensor YF-B10 1" (kuningan)', price: 220000 },
-      pestNode: { name: 'PIR AM312 + Mic INMP441 IP65 + membran ePTFE', price: 100000 },
-      powerBox: { name: 'Solar 10Wp + SCC + LiFePO4 6Ah + Box IP65 + Tiang/Kabel', price: 860000 },
-      extraClusterCost: 1600000,
+      soilSensor: { name: 'Industrial Soil Moisture & Temp RS485 IP68 + MAX485', price: 850000 }, // Tokped RS485 Soil Rp704–848–961rb + MAX485 Rp10rb
+      waterSensor: { name: 'Ultrasonik A02YYUW V2 RS485 IP67 (blind zone 3 cm)', price: 410000 }, // Tokped A02YY4W V2 RS485 Rp410rb
+      valveUnit: { name: 'Brass Motorized Ball Valve 1" DC 12V IP67 + Relay', price: 475000 }, // DN25 12V Rp445rb + relay/cable gland outdoor Rp30rb
+      flowSensor: { name: 'Brass Flow Sensor YF-B10 1" (kuningan)', price: 165000 }, // Tokped Rp138,5–175,6rb (100+ terjual)
+      pestNode: { name: 'PIR AM312 + Mic INMP441 IP65 + membran ePTFE', price: 90000 }, // AM312 Rp15rb + INMP441 Rp48rb + housing/ePTFE Rp27rb
+      powerBox: { name: 'Solar 10Wp Mono + SCC 10A + LiFePO4 6Ah BMS + Box IP65/67 + Tiang/Kabel', price: 970000 }, // Solar Rp150rb + SCC STEC/RoyalPV Rp135rb + LiFePO4 BMS Rp365rb + Box ABS IP65/67 Rp175rb + Tiang/Kabel Rp145rb
+      extraClusterCost: 3300000, // Tokped 4G Solar Trail Camera (BST886-4G / LS Vision 4G Solar) Rp3,3 jt
       extraClusterLabel: '1× 4G/Solar Trail Camera IP66 Night Vision No-Glow (titik hotspot)',
-      pros: ['Probe stainless IP68 cor resin tahan rendam lumpur bertahun-tahun.', 'Kabel RS485 Modbus stabil ditarik puluhan meter tanpa noise.', 'Trail Camera IP66 No-Glow memverifikasi tikus malam otomatis.'],
+      pros: ['Probe stainless IP68 cor resin tahan rendam lumpur bertahun-tahun.', 'Kabel RS485 Modbus stabil ditarik puluhan meter tanpa noise.', 'Trail Camera 4G Solar IP66 No-Glow memverifikasi tikus malam otomatis.'],
       cons: ['Investasi awal jauh lebih tinggi (cocok untuk BUMDes, CSR, atau klaster besar).', 'Perlu penempatan trail camera aman dari risiko pencurian.'],
       rentMonthlyPerPlot: 235000,
       rentBasePerPlot: 165000,
@@ -76,7 +77,7 @@
       plots: 1,
       pipeMeters: 20,
       hasGateway: false,
-      direct4GCost: 850000,
+      direct4GCost: 895000, // A7670C/E+Antena Rp525rb + upgrade Solar 20Wp (+Rp95rb) + upgrade LiFePO4 12Ah (+Rp275rb)
       gatewayCost: 0,
       aiSubMonthlyPerPlot: 75000,
       rentSurchargeMonthly: 45000,
@@ -90,7 +91,7 @@
       pipeMeters: 100,
       hasGateway: true,
       direct4GCost: 0,
-      gatewayCost: 1845000,
+      gatewayCost: 1900000, // ESP32+LoRa Rp200rb + A7670C Rp525rb + Solar 20Wp Rp235rb + SCC Rp75rb + LiFePO4 12Ah Rp575rb + Box/Tiang Rp290rb
       aiSubMonthlyPerPlot: 65000,
       rentSurchargeMonthly: 0,
       activationPerPlot: 500000,
@@ -160,16 +161,16 @@
       totalAreaHa,
       farmers,
       hasGateway: !isStandalone,
-      direct4GCost: isStandalone ? 850000 : 0,
-      gatewayCost: isStandalone ? 0 : 1845000,
+      direct4GCost: isStandalone ? SCALES.mandiri.direct4GCost : 0,
+      gatewayCost: isStandalone ? 0 : SCALES.komunitas.gatewayCost,
       aiSubMonthlyPerPlot: isStandalone ? 75000 : 65000,
       rentSurchargeMonthly: isStandalone ? 45000 : 0,
       farmersCount: farmers + ' petani (' + totalAreaM2.toLocaleString('id-ID') + ' m²)',
     };
 
     // --- A. Rincian Field Node per Petak ---
-    const mcuName = scale.hasGateway ? 'ESP32 DevKit + Modul LoRa SX1278 Ra-02' : 'ESP32 DevKit (kontroler utama)';
-    const mcuPrice = scale.hasGateway ? 195000 : 95000;
+    const mcuName = scale.hasGateway ? 'ESP32 DevKit + Modul LoRa SX1278 Ra-02 + Antena' : 'ESP32 DevKit V1 (kontroler utama)';
+    const mcuPrice = scale.hasGateway ? 200000 : 75000; // ESP32 Rp75rb (Tokped Rp63–88rb) + LoRa Ra-02+Antena Rp125rb (Tokped Rp114–130rb)
     const totalSoilProbes = plots + extraSoilProbes;
 
     const iotNodeItems = [
@@ -225,24 +226,25 @@
     const totalIotCogs = nodesTotalCogs + sharedHardwareCogs;
 
     // --- C. Infrastruktur Pipa & Mekanikal (mengikuti lebar x panjang lahan!) ---
+    // Acuan Tokopedia/Shopee Des 2026: Rucika AW 2" Rp135rb/4m, AW 1" Rp65rb/4m, Filter 1" Rp95rb, Filter 2" Rp285rb, Ball Valve Rucika 1" Rp45rb
     let pipeItems;
     if (isStandalone) {
       const pipe1Sticks = Math.ceil(pipeMeters / 4) + extraBranchSticks;
       pipeItems = [
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Pipa PVC AW 1" Rucika (' + pipeMeters + ' m, cabang & tabung air)', qty: pipe1Sticks, unit: 'btg (4m)', unitPrice: 70000, subtotal: pipe1Sticks * 70000 },
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Screen Filter Irigasi 1" (saring lumut)', qty: 1, unit: 'unit', unitPrice: 180000, subtotal: 180000 },
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Stop Kran Manual PVC 1" (bypass darurat)', qty: 1, unit: 'unit', unitPrice: 50000, subtotal: 50000 },
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Fitting PVC, Watermur/Union 1", Lem & Seal Tape', qty: 1, unit: 'paket', unitPrice: 570000, subtotal: 570000 },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Pipa PVC AW 1" Rucika (' + pipeMeters + ' m, cabang & tabung air)', qty: pipe1Sticks, unit: 'btg (4m)', unitPrice: 65000, subtotal: pipe1Sticks * 65000 },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Screen Filter Irigasi 1" (saring lumut)', qty: 1, unit: 'unit', unitPrice: 95000, subtotal: 95000 },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Stop Kran Manual PVC 1" Rucika (bypass darurat)', qty: 1, unit: 'unit', unitPrice: 45000, subtotal: 45000 },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Fitting PVC, 2× Watermur 1", Lem 400g & Seal Tape', qty: 1, unit: 'paket', unitPrice: 300000, subtotal: 300000 },
       ];
     } else {
       const pipe2Sticks = Math.ceil(pipeMeters / 4);
       const pipe1Sticks = plots * 2 + extraBranchSticks;
       pipeItems = [
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Pipa PVC AW 2" Rucika (pipa induk ' + pipeMeters + ' m sesuai lebar lahan)', qty: pipe2Sticks, unit: 'btg (4m)', unitPrice: 140000, subtotal: pipe2Sticks * 140000 },
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Pipa PVC AW 1" Rucika (cabang, bypass & tabung AWD)', qty: pipe1Sticks, unit: 'btg (4m)', unitPrice: 70000, subtotal: pipe1Sticks * 70000 },
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Screen Filter Irigasi 2" (pangkal pipa induk)', qty: 1, unit: 'unit', unitPrice: 300000, subtotal: 300000 },
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Stop Kran Manual PVC 1" (bypass darurat per petak)', qty: plots, unit: 'unit', unitPrice: 50000, subtotal: plots * 50000 },
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Fitting PVC, Tee Reducer, Watermur 1", Lem & Seal Tape', qty: plots, unit: 'set', unitPrice: 130000, subtotal: plots * 130000 },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Pipa PVC AW 2" Rucika (pipa induk ' + pipeMeters + ' m sesuai lebar lahan)', qty: pipe2Sticks, unit: 'btg (4m)', unitPrice: 135000, subtotal: pipe2Sticks * 135000 },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Pipa PVC AW 1" Rucika (cabang, bypass & tabung AWD)', qty: pipe1Sticks, unit: 'btg (4m)', unitPrice: 65000, subtotal: pipe1Sticks * 65000 },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Screen Filter Irigasi 2" (pangkal pipa induk)', qty: 1, unit: 'unit', unitPrice: 285000, subtotal: 285000 },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Stop Kran Manual PVC 1" Rucika (bypass darurat per petak)', qty: plots, unit: 'unit', unitPrice: 45000, subtotal: plots * 45000 },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Fitting PVC, Tee Reducer 2"×1", 2× Watermur 1", Lem & Seal Tape', qty: plots, unit: 'set', unitPrice: 185000, subtotal: plots * 185000 },
       ];
     }
     const pipeCost = pipeItems.reduce((sum, i) => sum + i.subtotal, 0);
