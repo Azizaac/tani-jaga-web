@@ -55,9 +55,11 @@ assert.strictEqual(komMed.bom.pipeCost, 4750000);
 assert.strictEqual(komMed.bom.totalWithPipeAndInstall, 18745000);
 assert.ok(komMed.bom.iotCogsPerPlot < manMed.bom.iotCogsPerPlot);
 assert.ok(komMed.beli.aiMonthlyPerPlot < manMed.beli.aiMonthlyPerPlot);
-assert.strictEqual(komMed.beli.upfrontTotal, 17120000);
+assert.strictEqual(komMed.beli.upfrontTotal, 18990000);
 assert.strictEqual(komMed.beli.aiMonthlyTotal, 325000);
-assert.ok(komMed.beli.cashflow.threeYearNet > 0);
+assert.strictEqual(komMed.beli.aiYearlyTotal, 3900000);
+assert.strictEqual(komMed.beli.monthlyOpexAi, 85000);
+assert.ok(komMed.beli.cashflow.threeYearNet > 12000000);
 
 // --- Bahasa awam (25-31) ---
 assert.strictEqual(Copy.describeWater(-2), '2 cm di bawah permukaan tanah');
@@ -79,7 +81,7 @@ const sumLineItems = custom8.lineItems.reduce((acc, item) => acc + item.subtotal
 assert.strictEqual(sumLineItems, custom8.bom.totalWithPipeAndInstall);
 
 const tsv = toSpreadsheetTsv(custom8);
-assert.ok(tsv.includes('Total Investasi Fisik') && tsv.includes('Beli Putus Perangkat'));
+assert.ok(tsv.includes('Total Investasi Fisik') && tsv.includes('Beli Putus (+40%'));
 
 assert.deepStrictEqual(calcPlotHardware(2000), { nodes: 1, soilProbes: 1, waterTubes: 1, valves: 1 });
 assert.deepStrictEqual(calcPlotHardware(4000), { nodes: 1, soilProbes: 2, waterTubes: 1, valves: 1 });

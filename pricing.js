@@ -217,8 +217,8 @@
     const lineItems = [...iotNodeItems, ...iotSharedItems, ...pipeItems, ...installItems];
     const totalWithPipeAndInstall = totalIotCogs + pipeCost + installCost;
 
-    // --- Skema Penjualan: BELI PUTUS PERANGKAT + LANGGANAN AGEN AI ---
-    const buyHardwarePrice = Math.round((totalIotCogs * 1.25) / 10000) * 10000;
+    // --- Skema Penjualan: BELI PUTUS PERANGKAT (+40% di atas eceran, aman 0% diskon) + LANGGANAN AGEN AI TAHUNAN ---
+    const buyHardwarePrice = Math.round((totalIotCogs * 1.4) / 10000) * 10000;
     const buyUpfrontTotal = buyHardwarePrice + installCost;
     const rawPlotAiSubs = plotSpecs.map((p) => {
       const extraArea = Math.max(0, (p.areaM2 - 2000) / 1000);
@@ -226,19 +226,24 @@
     });
     const buyAiMonthlyTotal = rawPlotAiSubs.reduce((s, v) => s + v, 0);
     const buyAiMonthlyPerPlot = Math.round(buyAiMonthlyTotal / plots);
+    const buyAiYearlyTotal = buyAiMonthlyTotal * 12;
+    const buyAiYearlyPerPlot = Math.round(buyAiYearlyTotal / plots);
+    const buyAiYearlyPrepay = Math.round((buyAiYearlyTotal * 0.9) / 10000) * 10000;
     const buyAiSeasonalTotal = buyAiMonthlyTotal * 4;
-    const buyYear1Total = buyUpfrontTotal + buyAiMonthlyTotal * 12;
-    const buy3YearTotal = buyUpfrontTotal + buyAiMonthlyTotal * 36;
+    const buyYear1Total = buyUpfrontTotal + buyAiYearlyTotal;
+    const buy3YearTotal = buyUpfrontTotal + buyAiYearlyTotal * 3;
 
-    const opexAiCloud = totalNodes * 10000;
-    const opexSim4g = 80000;
+    // OPEX riil per klaster (API AI SumoPod + VPS ringan, SIM IoT ~50 MB/bln, dukungan teknis)
+    const opexAiCloud = totalNodes * 4000;
+    const opexSim4g = 35000;
     const opexSupport = totalNodes * 6000;
     const monthlyOpexAi = opexAiCloud + opexSim4g + opexSupport;
     const buyAnnualOpex = monthlyOpexAi * 12;
-    const warrantyReserve = Math.round(totalIotCogs * 0.8 * 0.05);
-    const buyYear1Net = buyHardwarePrice - totalIotCogs - warrantyReserve + buyAiMonthlyTotal * 12 - buyAnnualOpex;
-    const buyYear2Net = buyAiMonthlyTotal * 12 - buyAnnualOpex;
-    const buyYear3Net = buyAiMonthlyTotal * 12 - buyAnnualOpex;
+    // Cadangan garansi 5% dihitung dari modal eceran penuh (0% asumsi diskon OEM!)
+    const warrantyReserve = Math.round(totalIotCogs * 0.05);
+    const buyYear1Net = buyHardwarePrice - totalIotCogs - warrantyReserve + buyAiYearlyTotal - buyAnnualOpex;
+    const buyYear2Net = buyAiYearlyTotal - buyAnnualOpex;
+    const buyYear3Net = buyAiYearlyTotal - buyAnnualOpex;
 
     const farmerPipeBurden = sponsorPipe ? 0 : pipeCost;
 
@@ -247,6 +252,7 @@
       const equalShare = 1 / plots;
       const share = splitMode === 'proportional' ? areaShare : equalShare;
       const beliMonthly = splitMode === 'proportional' ? rawPlotAiSubs[idx] : Math.round(buyAiMonthlyTotal * equalShare);
+      const beliYearly = beliMonthly * 12;
       const beliUpfront = Math.round((buyUpfrontTotal + farmerPipeBurden) * share);
 
       return {
@@ -259,6 +265,7 @@
         hw: p.hw,
         sharePct: Math.round(share * 100),
         beliMonthly,
+        beliYearly,
         beliSeasonal: beliMonthly * 4,
         beliUpfront,
       };
@@ -273,6 +280,7 @@
       farmerPipePerPerson: Math.round(farmerPipeBurden / farmers),
       beliUpfrontPerFarmer: Math.round((buyUpfrontTotal + farmerPipeBurden) / farmers),
       beliMonthlyPerFarmer: Math.round(buyAiMonthlyTotal / farmers),
+      beliYearlyPerFarmer: Math.round(buyAiYearlyTotal / farmers),
       beliSeasonalPerFarmer: Math.round(buyAiSeasonalTotal / farmers),
       perPlotShares,
     };
@@ -299,6 +307,9 @@
         upfrontTotal: buyUpfrontTotal,
         aiMonthlyPerPlot: buyAiMonthlyPerPlot,
         aiMonthlyTotal: buyAiMonthlyTotal,
+        aiYearlyPerPlot: buyAiYearlyPerPlot,
+        aiYearlyTotal: buyAiYearlyTotal,
+        aiYearlyPrepay: buyAiYearlyPrepay,
         aiSeasonalTotal: buyAiSeasonalTotal,
         year1Total: buyYear1Total,
         threeYearTotal: buy3YearTotal,
@@ -328,7 +339,7 @@
     lines.push(['TOTAL', 'Total Investasi Fisik + IoT + Pasang', pkg.scale.plots, 'petak', pkg.bom.grandTotalPerPlot, pkg.bom.totalWithPipeAndInstall].join('\t'));
     lines.push('');
     lines.push(['Pembagian per Petak (' + (pkg.split.mode === 'proportional' ? 'Proporsional Luas' : 'Bagi Rata') + ')'].join('\t'));
-    lines.push(['Petak', 'Pemilik', 'Ukuran (m)', 'Luas (m2)', 'Node', 'Sensor Tanah', 'Porsi (%)', 'Beli Awal (Rp)', 'Langganan AI/Bln (Rp)', 'AI per Musim 4 Bln (Rp)'].join('\t'));
+    lines.push(['Petak', 'Pemilik', 'Ukuran (m)', 'Luas (m2)', 'Node', 'Sensor Tanah', 'Porsi (%)', 'Beli Awal (Rp)', 'Langganan AI/Tahun (Rp)', 'Setara/Bulan (Rp)'].join('\t'));
     pkg.split.perPlotShares.forEach((s) => {
       lines.push([
         s.name,
@@ -339,16 +350,16 @@
         s.hw.soilProbes,
         s.sharePct + '%',
         s.beliUpfront,
+        s.beliYearly,
         s.beliMonthly,
-        s.beliSeasonal,
       ].join('\t'));
     });
     lines.push('');
-    lines.push(['Ringkasan Finance', 'Beli Putus Perangkat + Langganan Agen AI'].join('\t'));
+    lines.push(['Ringkasan Finance', 'Beli Putus (+40% eceran, 0% diskon OEM) + Langganan Agen AI Tahunan'].join('\t'));
     lines.push(['Harga Jual Perangkat + Pasang', pkg.beli.upfrontTotal].join('\t'));
-    lines.push(['Langganan Agen AI / Bulan', pkg.beli.aiMonthlyTotal].join('\t'));
+    lines.push(['Langganan Agen AI / Tahun', pkg.beli.aiYearlyTotal].join('\t'));
     lines.push(['Total Biaya Pelanggan 3 Tahun (Alat + AI)', pkg.beli.threeYearTotal].join('\t'));
-    lines.push(['Kontribusi Bersih TaniJaga Tahun 1 / 2 / 3', pkg.beli.cashflow.year1Net, pkg.beli.cashflow.year2Net, pkg.beli.cashflow.year3Net].join('\t'));
+    lines.push(['Kontribusi Bersih TaniJaga (0% diskon OEM) Thn 1 / 2 / 3', pkg.beli.cashflow.year1Net, pkg.beli.cashflow.year2Net, pkg.beli.cashflow.year3Net].join('\t'));
     return lines.join('\n');
   }
 

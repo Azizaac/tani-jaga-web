@@ -823,14 +823,14 @@ function renderPlan() {
   // Petunjuk harga pada tiap pilihan
   ['mandiri', 'komunitas'].forEach((s) => {
     const p = calculatePackage(s, state.sensorTier);
-    $('hint-' + s).textContent = 'Langganan AI ±' + Copy.rupiah(p.beli.aiMonthlyPerPlot) + ' per petak/bulan';
+    $('hint-' + s).textContent = 'Langganan AI ±' + Copy.rupiah(p.beli.aiYearlyPerPlot) + ' per petak/tahun';
   });
   ['medium', 'pro'].forEach((t) => {
     const p = calculatePackage(state.scale, t, state.custom);
-    $('hint-' + t).textContent = 'Alat ±' + Copy.rupiah(p.bom.iotCogsPerPlot) + ' per petak';
+    $('hint-' + t).textContent = 'Modal alat ±' + Copy.rupiah(p.bom.iotCogsPerPlot) + ' per petak';
   });
 
-  // Ringkasan harga (100% Beli Putus + Langganan Agen AI)
+  // Ringkasan harga (100% Beli Putus +40% eceran + Langganan Agen AI Tahunan)
   const b = pkg.beli;
   const n = pkg.scale.plots;
   els.rSum.textContent =
@@ -840,11 +840,11 @@ function renderPlan() {
     ' · alat ' +
     TIER_PLAIN[state.sensorTier].toLowerCase();
   els.rUpfront.textContent = Copy.rupiah(b.upfrontTotal);
-  els.rMonthly.textContent = Copy.rupiah(b.aiMonthlyTotal);
+  els.rMonthly.textContent = Copy.rupiah(b.aiYearlyTotal);
   els.rPerplot.textContent =
     n > 1
-      ? 'Rata-rata ' + Copy.rupiah(b.aiMonthlyPerPlot) + ' per petak/bulan (' + Copy.rupiah(b.aiMonthlyPerPlot * 4) + '/musim 4 bln)'
-      : 'Setara ' + Copy.rupiah(b.aiSeasonalTotal) + ' per musim (4 bulan)';
+      ? 'Rata-rata ' + Copy.rupiah(b.aiYearlyPerPlot) + '/petak/tahun (setara ' + Copy.rupiah(b.aiMonthlyPerPlot) + '/bln · lunas awal thn ' + Copy.rupiah(b.aiYearlyPrepay) + ')'
+      : 'Setara ' + Copy.rupiah(b.aiMonthlyTotal) + '/bulan (lunas awal thn ' + Copy.rupiah(b.aiYearlyPrepay) + ')';
 
   // Pembagian per petak / pemilik
   const sp = pkg.split;
@@ -868,7 +868,7 @@ function renderPlan() {
       const right = document.createElement('div');
       right.className = 'share-right';
       const moEl = document.createElement('strong');
-      moEl.textContent = Copy.rupiah(s.beliMonthly) + '/bln';
+      moEl.textContent = Copy.rupiah(s.beliYearly) + '/thn';
       const upEl = document.createElement('span');
       upEl.textContent = 'Alat ' + Copy.rupiah(s.beliUpfront);
       right.append(moEl, upEl);
@@ -890,9 +890,9 @@ function renderPlan() {
   ]);
 
   els.rCompare.textContent =
-    'Pembelian perangkat dapat didanai lewat BUMDes, Dana Desa ketahanan pangan, CSR, atau patungan kelompok tani, lalu petani cukup membayar langganan AI ' +
-    Copy.rupiah(b.aiMonthlyPerPlot) +
-    '/petak/bulan.';
+    'Pembelian perangkat dapat didanai lewat BUMDes, Dana Desa ketahanan pangan, CSR, atau patungan kelompok tani, lalu langganan AI dibayar tahunan ' +
+    Copy.rupiah(b.aiYearlyPerPlot) +
+    '/petak/tahun (cocok siklus APBDes).';
 
   // Rincian BOM lengkap
   const thead = '<thead><tr><th>Komponen &amp; Spesifikasi</th><th>Qty</th><th>Satuan</th><th>Subtotal</th></tr></thead>';
@@ -935,23 +935,23 @@ function renderPlan() {
   els.bomTable.innerHTML = thead;
   els.bomTable.appendChild(body);
 
-  // Ringkasan Finance 3 Tahun
+  // Ringkasan Finance 3 Tahun (0% diskon OEM, markup +40% eceran, langganan tahunan)
   const ob = pkg.beli.opexBreakdown;
   const cf = pkg.beli.cashflow;
   const finCards = [
-    ['Modal IoT TaniJaga (COGS)', Copy.rupiah(pkg.bom.totalIotCogs), 'Grosir OEM (-20%): ' + Copy.rupiah(pkg.bom.iotCogsWholesale)],
+    ['Modal IoT Eceran (0% Diskon)', Copy.rupiah(pkg.bom.totalIotCogs), 'Bonus bila grosir OEM (-20%): ' + Copy.rupiah(pkg.bom.iotCogsWholesale)],
     [
-      'OPEX AI & SIM 4G / Bulan',
-      Copy.rupiah(pkg.beli.monthlyOpexAi),
-      'AI/Cloud ' + Copy.rupiah(ob.aiCloud) + ' · SIM 4G ' + Copy.rupiah(ob.sim4g) + ' · Dukungan ' + Copy.rupiah(ob.support),
+      'OPEX AI & SIM 4G / Tahun',
+      Copy.rupiah(cf.annualOpex),
+      'AI/Cloud ' + Copy.rupiah(ob.aiCloud) + ' · SIM IoT ' + Copy.rupiah(ob.sim4g) + ' · Dukungan ' + Copy.rupiah(ob.support) + ' /bln',
     ],
     [
-      'Margin Jual Hardware (+25%)',
+      'Margin Jual Hardware (+40%)',
       Copy.rupiah(pkg.beli.hardwarePrice - pkg.bom.totalIotCogs),
-      'Cadangan garansi 5%: ' + Copy.rupiah(pkg.beli.warrantyReserve) + ' · AI ' + Copy.rupiah(pkg.beli.aiMonthlyTotal) + '/bln',
+      'Cadangan garansi 5% eceran: ' + Copy.rupiah(pkg.beli.warrantyReserve) + ' · AI ' + Copy.rupiah(pkg.beli.aiYearlyTotal) + '/thn',
     ],
     [
-      'Kontribusi Bersih 3 Tahun',
+      'Kontribusi Bersih 3 Thn (0% Diskon)',
       Copy.rupiah(cf.threeYearNet),
       'Thn 1: ' + Copy.rupiah(cf.year1Net) + ' · Thn 2: ' + Copy.rupiah(cf.year2Net) + ' · Thn 3: ' + Copy.rupiah(cf.year3Net),
     ],
@@ -984,7 +984,7 @@ function renderPlan() {
   });
 
   els.bizNote.textContent =
-    'Skema Beli Putus + Langganan Agen AI membebaskan TaniJaga dari beban pembiayaan modal perangkat dan menjaga arus kas positif sejak hari pertama, sementara aset pipa dan perangkat dimiliki penuh oleh petani/BUMDes.';
+    'Perhitungan di atas memakai modal komponen eceran penuh (0% diskon OEM) dengan markup perangkat +40% dan langganan AI tahunan agar arus kas aman sejak klaster pertama. Jika volume membesar dan mendapat diskon grosir -15–20%, selisihnya menjadi tambahan laba bersih.';
 }
 
 // ---------- Render utama ----------

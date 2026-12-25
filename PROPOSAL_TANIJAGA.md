@@ -48,10 +48,10 @@ CATATAN FORMAT UNGGAH (TECH LEAGUE 2026 — BUSINESS PLAN COMPETITION, GDGoC IPB
 - **Masalah atau peluang utama:** Petani padi sawah menghadapi pemborosan air irigasi, tingginya biaya bahan bakar pompanisasi, dan konflik giliran air antarpetak akibat metode genangan terus-menerus tanpa data muka air lapangan per fase pertumbuhan padi.
 - **Pelanggan atau pengguna utama:** Badan Usaha Milik Desa (BUMDes), Gabungan Kelompok Tani (Gapoktan), Perkumpulan Petani Pemakai Air (P3A), serta mitra Dinas Pertanian/CSR pengelola klaster padi irigasi pipa/pompanisasi (unit standar 5 petak / ±1 ha) di tiga lumbung padi Pulau Jawa (Jawa Timur, Jawa Barat, Jawa Tengah; total 5,27 juta ha; BPS, 2025).
 - **Hipotesis:** Jika sistem irigasi pipa *Internet of Things* (IoT) tenaga surya berbasis agen *Artificial Intelligence* (AI) dengan persetujuan manusia (*human-in-the-loop*) TaniJaga diberikan kepada klaster padi sawah, maka konsumsi air irigasi dan biaya pompa turun minimal 25% tanpa menurunkan hasil gabah, karena agen AI mengoordinasikan giliran katup secara presisi mengikuti 5 fase *Safe Alternate Wetting and Drying* (*Safe AWD*) dan prakiraan cuaca sambil menjaga kendali akhir di tangan petani.
-- **Ukuran keberhasilan:** Dalam 12 bulan komersialisasi, tercapai penjualan 18 klaster aktif (90 petak, ±18 ha), hemat air irigasi ≥ 25%, tingkat persetujuan rekomendasi AI (*approval rate*) ≥ 80%, dan retensi langganan AI ≥ 85%.
+- **Ukuran keberhasilan:** Dalam 12 bulan komersialisasi, tercapai penjualan 28 klaster aktif (140 petak, ±28 ha), hemat air irigasi ≥ 25%, tingkat persetujuan rekomendasi AI (*approval rate*) ≥ 80%, dan retensi langganan AI ≥ 90%.
 - **Solusi dan peran agen AI:** Satu pipa induk PVC 2 inci melayani 5 petak ber-*node* irigasi tenaga surya (sensor kelembapan tanah, sensor tinggi air tabung AWD ultrasonik IP67, katup kuningan bermotor, dan *flow sensor* pangkal pipa) terhubung via LoRa ke 1 *Gateway* 4G. **Agen AI** menyusun antrean prioritas giliran air 5 fase *Safe AWD*, menyesuaikan prakiraan hujan, dan mendeteksi anomali kebocoran pipa atau pompa macet. **Manusia** memegang persetujuan buka-tutup katup, penyesuaian durasi, *override* darurat, dan stop kran *bypass* manual.
-- **Model bisnis:** **100% Beli Putus Perangkat + Langganan Agen AI Bulanan**—perangkat IoT beserta pemasangan dijual putus menjadi aset BUMDes/kelompok tani seharga **Rp17.120.000/klaster** (garansi 1 tahun, rata-rata Rp3,42 juta/petak bila patungan), dilanjutkan **Langganan Agen AI & Konektivitas 4G Rp325.000/klaster/bulan** (Rp65.000/petak/bulan atau Rp260.000/petak/musim 4 bulan). Struktur biaya mencakup HPP OEM terverifikasi pasar RI 2026, pemasangan, cadangan garansi 5%, API AI/*cloud*, SIM 4G M2M, tim inti, dan pemasaran.
-- **Kelayakan:** Investasi awal **Rp75.000.000** menghasilkan pendapatan Tahun 1–3 sebesar **Rp343,26 juta**, **Rp680,44 juta**, dan **Rp1,09 miliar**; laba dan arus kas bersih langsung positif sejak Tahun 1 (**+Rp17,66 juta**, **+Rp69,36 juta**, **+Rp145,33 juta**); BEP Tahun 1 Rp289,92 juta; **NPV (@12%) +Rp99.502.737**; **IRR 58,7%**; dan ***Payback Period* 1,83 tahun** (layak).
+- **Model bisnis:** **100% Beli Putus Perangkat + Langganan Agen AI Tahunan**—perangkat IoT beserta pemasangan dijual putus menjadi aset BUMDes/kelompok tani seharga **Rp18.990.000/klaster** (markup +40% di atas harga eceran Rp12,495 jt tanpa mengandalkan diskon OEM; garansi 1 tahun, rata-rata Rp3,80 juta/petak bila patungan), dilanjutkan **Langganan Agen AI & Konektivitas 4G Rp3.900.000/klaster/tahun** (Rp780.000/petak/tahun atau setara Rp65.000/petak/bulan; selaras siklus anggaran tahunan APBDes/BUMDes). Struktur biaya mencakup modal eceran penuh (0% diskon OEM), pemasangan, cadangan garansi 5%, API AI/*cloud* & SIM IoT (Rp85.000/bln), gaji tim acuan UMK Solo Raya 2026 (incl. THR & BPJS), dan pemasaran.
+- **Kelayakan:** Investasi awal **Rp75.000.000** menghasilkan pendapatan Tahun 1–3 sebesar **Rp640,92 juta**, **Rp1,15 miliar**, dan **Rp1,85 miliar**; laba dan arus kas bersih langsung positif sejak Tahun 1 (**+Rp29,80 juta**, **+Rp176,76 juta**, **+Rp400,58 juta**) meski **tanpa diskon grosir OEM**; BEP Tahun 1 Rp545,32 juta (24 klaster); **NPV (@12%) +Rp377.644.226**; **IRR 135,8%**; dan ***Payback Period* 1,26 tahun** (layak).
 
 ---
 
@@ -162,25 +162,25 @@ TaniJaga menempati ruang kosong sebagai **paket irigasi pipa cerdas khusus padi 
 
 ## F.2 Sumber Pendapatan
 
-*Model **100% Beli Putus Perangkat + Langganan Agen AI** (tanpa sewa perangkat sehingga arus kas langsung positif dan operasional jauh lebih ringkas). Total pendapatan kumulatif 3 tahun: **Rp2.114.560.000** (1 klaster standar = 5 petak / ±1 ha, Tier Medium).*
+*Model **100% Beli Putus Perangkat (+40% di atas modal eceran, aman di 0% diskon OEM) + Langganan Agen AI Tahunan**. Total pendapatan kumulatif 3 tahun: **Rp3.643.260.000** (1 klaster standar = 5 petak / ±1 ha, Tier Medium).*
 
 | Sumber Pendapatan | Skema Harga | Asumsi Volume (Tahun 1–3) | Kontribusi (3 Thn) |
 | :--- | :--- | :--- | ---: |
-| **Penjualan Putus Perangkat & Pasang** | Rp17.120.000/klaster (alat Rp15,62 jt + pasang & latih Rp1,5 jt; pipa PVC swadaya/Dana Desa; garansi 1 thn) | Thn 1: 18 klaster; Thn 2: 32 klaster; Thn 3: 48 klaster (total 98 klaster terjual) | **79,3%** (Rp1.677.760.000) |
-| **Langganan Agen AI & *Cloud*** | Rp325.000/klaster/bln (Rp65.000/petak/bln atau Rp260.000/petak/musim 4 bln; AI + SIM 4G + dukungan) | Thn 1: 108; Thn 2: 408; Thn 3: 828 klaster-bulan (retensi AI 90% mulai Thn 3) | **20,7%** (Rp436.800.000) |
+| **Penjualan Putus Perangkat & Pasang** | Rp18.990.000/klaster (alat Rp17,49 jt [+40% eceran] + pasang & latih Rp1,5 jt; pipa PVC swadaya/Dana Desa; garansi 1 thn) | Thn 1: 28 klaster; Thn 2: 46 klaster; Thn 3: 70 klaster (total 144 klaster terjual) | **75,1%** (Rp2.734.560.000) |
+| **Langganan Agen AI & *Cloud* Tahunan** | Rp3.900.000/klaster/tahun (Rp780.000/petak/thn, setara Rp65.000/bln; opsi lunas awal thn APBDes Rp3,51 jt) | Thn 1: 28; Thn 2: 71; Thn 3: 134 klaster aktif (total 233 klaster-tahun, retensi AI 90%) | **24,9%** (Rp908.700.000) |
 
 ## F.3 Struktur Biaya
 
-*Acuan Tahun 1 (mencatat eksplisit biaya API AI, cadangan garansi perangkat, dan pengawasan manusia):*
+*Acuan Tahun 1 (konservatif **0% diskon OEM**, memakai harga eceran penuh pasar RI 2026 & gaji penuh UMK Solo Raya 2026 incl. THR & BPJS):*
 
 | Komponen Biaya | Jenis | Estimasi (Thn 1) | Dasar Estimasi |
 | :--- | :--- | ---: | :--- |
-| **HPP Perangkat, Pasang & Cadangan Garansi** | Variabel | Rp210.600.000 | 18 klaster × (HPP OEM Rp10.000.000 [-20% eceran Rp12,495 jt] + pasang Rp1.200.000 + cadangan garansi 5% Rp500.000). |
-| **OPEX AI, *Cloud*, SIM 4G & Dukungan** | Variabel | Rp17.280.000 | 108 klaster-bln × Rp160.000 (API AI/*cloud* Rp50 rb + SIM 4G M2M Rp80 rb + dukungan teknis manusia Rp30 rb). |
-| **Biaya Tetap Tim Inti & Bengkel** | Tetap | Rp78.000.000 | Gaji tim inti, supervisi *human-in-the-loop*, bengkel rakit (Rp6,5 jt/bln Thn 1; Rp138 jt Thn 2; Rp204 jt Thn 3). |
+| **HPP Perangkat Eceran, Pasang & Cadangan Garansi** | Variabel | Rp409.353.000 | 28 klaster × (eceran penuh Rp12.495.000 [0% diskon] + pasang Rp1.500.000 + cadangan garansi 5% Rp624.750). |
+| **OPEX AI, *Cloud*, SIM 4G IoT & Dukungan** | Variabel | Rp28.560.000 | 28 klaster × Rp1.020.000/thn (Rp85.000/bln: API AI SumoPod/VPS Rp20 rb + SIM IoT 4G Rp35 rb + dukungan teknis Rp30 rb). |
+| **Biaya Tetap Tim Inti (UMK Solo Raya) & Bengkel** | Tetap | Rp152.000.000 | Gaji 4 org × UMK Sukoharjo/Solo Raya 2026 Rp2,5 jt/bln (incl. THR & BPJS = Rp35 jt/org/thn = Rp140 jt) + bengkel Rp12 jt (Thn 2: 5 org Rp193 jt; Thn 3: 6 org Rp240 jt). |
 | **Anggaran Pemasaran** | Tetap | Rp18.000.000 | *Demo plot*, temu lapang PPL/BUMDes, konten digital (identik dengan Bagian G & I). |
-| **PPh Final UMKM (0,5%)** | Variabel | Rp1.716.300 | 0,5% × Pendapatan Tahun 1 (Rp343.260.000; PP No. 55/2022). |
-| **Total Biaya Tahun 1** | **Total** | **Rp325.596.300** | Sinkron 100% dengan Bagian I.3. |
+| **PPh Final UMKM (0,5%)** | Variabel | Rp3.204.600 | 0,5% × Pendapatan Tahun 1 (Rp640.920.000; PP No. 55/2022). |
+| **Total Biaya Tahun 1** | **Total** | **Rp611.117.600** | Sinkron 100% dengan Bagian I.3. |
 
 ---
 
@@ -240,9 +240,9 @@ TaniJaga menempati ruang kosong sebagai **paket irigasi pipa cerdas khusus padi 
 
 | Asumsi | Nilai | Dasar atau Sumber |
 | :--- | :--- | :--- |
-| **Harga** | Beli Putus Perangkat + Pasang: **Rp17.120.000/klaster** (garansi 1 thn).<br>Langganan Agen AI & SIM 4G: **Rp325.000/klaster/bln** (Rp65.000/petak/bln). | BOM Tier Medium berbasis harga eceran *marketplace* RI 2026 (Lampiran N.3) margin perangkat 25% di atas eceran; iuran AI Rp260.000/petak/musim jauh di bawah potensi hemat BBM pompa. |
-| **Volume & Pertumbuhan** | Thn 1: 18 klaster baru; Thn 2: +32 baru (50 aktif); Thn 3: +48 baru, retensi AI 90% (**93 klaster aktif**). | Asumsi konservatif murni Beli Putus (1,5–4,0 klaster/bln); rata-rata masa langganan AI pelanggan baru 6 bln pada tahun beli. |
-| **Biaya per Unit** | HPP OEM **Rp10.000.000** (-20% eceran Rp12,495 jt) + pasang **Rp1.200.000** + cadangan garansi 5% **Rp500.000** = Rp11,70 jt/klaster; OPEX AI/SIM/dukungan **Rp160.000/bln**. | Verifikasi harga Tokopedia/JuraganMaterial/Pipapedia 2026, tarif API AI/*cloud* Rp50 rb/bln, SIM M2M Rp80 rb/bln, serta dukungan teknis manusia Rp30 rb/bln. |
+| **Harga** | Beli Putus Perangkat + Pasang: **Rp18.990.000/klaster** (markup +40% di atas eceran; garansi 1 thn).<br>Langganan Agen AI & SIM 4G Tahunan: **Rp3.900.000/klaster/thn** (Rp780.000/petak/thn, setara Rp65.000/bln). | BOM Tier Medium harga eceran *marketplace* RI 2026 (Lampiran N.3) tanpa mengandalkan diskon grosir OEM; penagihan tahunan selaras APBDes/BUMDes. |
+| **Volume & Pertumbuhan** | Thn 1: 28 klaster baru (28 aktif; ~9–10 desa Solo Raya); Thn 2: +46 baru (71 aktif); Thn 3: +70 baru (**134 klaster aktif**, retensi 90%). | Asumsi *bottom-up* realistis dari 1.411 desa Solo Raya (Dana Desa ketahanan pangan ±Rp200 jt/desa/thn; rata-rata 2–3 klaster per desa mitra). |
+| **Biaya per Unit & Gaji** | Eceran penuh **Rp12.495.000** (0% diskon) + pasang **Rp1.500.000** + cadangan garansi 5% **Rp624.750** = Rp14,62 jt/klaster; OPEX AI/SIM/dukungan **Rp85.000/bln** (Rp1,02 jt/thn). Gaji tim acuan **UMK Sukoharjo/Solo Raya 2026 Rp2,5 jt/bln** + THR + BPJS (`Rp35 jt/org/thn`). | Verifikasi harga Tokopedia/JuraganMaterial/Pipapedia 2026, SK Gubernur Jateng UMK 2026, API AI SumoPod/VPS Rp20 rb/bln, SIM IoT Rp35 rb/bln, dan support Rp30 rb/bln. |
 | **Tingkat Diskon** | **12% per tahun** | Suku bunga kredit UMKM Indonesia (~6–9%) ditambah premi risiko *startup* agritech tahap awal (~3–6%). |
 
 ## I.2 Data Nyata dan Proyeksi
@@ -250,28 +250,28 @@ TaniJaga menempati ruang kosong sebagai **paket irigasi pipa cerdas khusus padi 
 | Jenis Data | Periode | Keterangan |
 | :--- | :--- | :--- |
 | **Transaksi nyata** | Belum ada | Tahap prototipe fungsional (*pre-revenue*); belum ada faktur penjualan komersial. |
-| **Proyeksi** | Tahun 1–3 (2027–2029) | Perhitungan *bottom-up* murni Beli Putus + Langganan AI, cadangan garansi 5%, PPh Final UMKM 0,5%. |
+| **Proyeksi** | Tahun 1–3 (2027–2029) | Perhitungan *bottom-up* konservatif **0% diskon OEM** (+40% markup eceran), Langganan AI Tahunan, gaji penuh UMK Solo Raya (incl. THR & BPJS), cadangan garansi 5%, PPh Final UMKM 0,5%. |
 | **Data historis / sintetis** | Data simulasi sintetis | Telemetri sensor pada prototipe web 3D adalah data simulasi berpedoman ambang *Safe AWD* IRRI (-15 cm) untuk demo fungsi, bukan data lahan komersial. |
 
 ## I.3 Ringkasan Proyeksi
 
-*Dalam Rupiah (Rp). Karena menggunakan model 100% Beli Putus + Langganan AI (tanpa belanja modal aset sewa), laba bersih dan arus kas operasional bersih langsung positif sejak Tahun 1.*
+*Dalam Rupiah (Rp). Proyeksi memakai modal komponen eceran penuh (**0% diskon OEM**) dan gaji penuh UMK Solo Raya 2026 sejak Tahun 1. Jika di Tahun 2–3 memperoleh diskon grosir OEM (-15–20%), selisihnya menjadi tambahan laba bersih.*
 
 | Indikator | Tahun 1 | Tahun 2 | Tahun 3 |
 | :--- | ---: | ---: | ---: |
-| **Pendapatan** | Rp343.260.000 | Rp680.440.000 | Rp1.090.860.000 |
-| **Total Biaya** | Rp325.596.300 | Rp611.082.200 | Rp945.534.300 |
-| **Laba Bersih** | **Rp17.663.700** | **Rp69.357.800** | **Rp145.325.700** |
-| **Arus Kas Bersih** | **+Rp17.663.700** | **+Rp69.357.800** | **+Rp145.325.700** |
+| **Pendapatan** | Rp640.920.000 | Rp1.150.440.000 | Rp1.851.900.000 |
+| **Total Biaya** | Rp611.117.600 | Rp973.680.700 | Rp1.451.322.000 |
+| **Laba Bersih** | **Rp29.802.400** | **Rp176.759.300** | **Rp400.578.000** |
+| **Arus Kas Bersih** | **+Rp29.802.400** | **+Rp176.759.300** | **+Rp400.578.000** |
 
 ## I.4 Analisis Kelayakan
 
 | Indikator | Hasil | Interpretasi |
 | :--- | :--- | :--- |
-| ***Break-Even Point* (BEP)** | Thn 1: **Rp289.916.306** (CM 33,11%, ±16 klaster); Thn 2: **Rp481.610.126**; Thn 3: **Rp685.749.901** | Omzet melampaui titik impas sejak Tahun 1 (*margin of safety* 15,5% naik ke 37,1% di Thn 3). |
-| ***Net Present Value* (NPV @12%)** | **+Rp99.502.737** | NPV > Rp0, proyek menciptakan nilai tambah bersih signifikan di atas biaya modal (layak). |
-| ***Internal Rate of Return* (IRR)** | **58,7%** | Jauh melampaui tingkat diskonto 12% berkat model aset-ringan (*asset-light*) tanpa beban sewa alat (layak). |
-| ***Payback Period*** | **1,83 tahun** (±1 tahun 10 bulan) | Seluruh investasi awal Rp75 juta kembali penuh sebelum akhir Tahun ke-2 operasi. |
+| ***Break-Even Point* (BEP)** | Thn 1: **Rp545.320.777** (CM 31,17%, **24 klaster**); Thn 2: **Rp641.756.477**; Thn 3: **Rp765.093.220** | Omzet melampaui titik impas sejak Tahun 1 meski 0% diskon OEM (*margin of safety* 14,9% naik ke 58,7% di Thn 3). |
+| ***Net Present Value* (NPV @12%)** | **+Rp377.644.226** | NPV > Rp0, proyek menciptakan nilai tambah bersih sangat kuat di atas biaya modal (layak). |
+| ***Internal Rate of Return* (IRR)** | **135,8%** | Jauh melampaui tingkat diskonto 12% berkat model aset-ringan (*asset-light*) & penagihan AI tahunan (layak). |
+| ***Payback Period*** | **1,26 tahun** (±1 tahun 3 bulan) | Seluruh investasi awal Rp75 juta kembali penuh pada awal Tahun ke-2 operasi. |
 
 ## I.5 Kebutuhan Dana dan Sumbernya
 
@@ -311,7 +311,7 @@ Pasca-Tahun 3, keberlanjutan usaha ditopang oleh: (1) **pertumbuhan pendapatan b
 
 # L. Kesimpulan
 
-TaniJaga menjawab pemborosan air irigasi, tingginya biaya pompa, dan konflik giliran air pada budidaya padi sawah melalui kolaborasi manusia dan agen AI yang terukur. Arsitektur klaster 1 pipa untuk 5 petak bertenaga surya, kepatuhan penuh pada 5 fase *Safe AWD*, kendali akhir di tangan petani (*human-in-the-loop* + *bypass* manual), serta model bisnis sederhana **100% Beli Putus + Langganan Agen AI** terbukti layak secara finansial dengan investasi awal **Rp75.000.000**, arus kas positif sejak Tahun 1, **NPV +Rp99.502.737**, **IRR 58,7%**, dan ***Payback Period* 1,83 tahun**.
+TaniJaga menjawab pemborosan air irigasi, tingginya biaya pompa, dan konflik giliran air pada budidaya padi sawah melalui kolaborasi manusia dan agen AI yang terukur. Arsitektur klaster 1 pipa untuk 5 petak bertenaga surya, kepatuhan penuh pada 5 fase *Safe AWD*, kendali akhir di tangan petani (*human-in-the-loop* + *bypass* manual), serta model bisnis **100% Beli Putus (+40% di atas modal eceran, tanpa mengandalkan diskon OEM) + Langganan Agen AI Tahunan** terbukti layak secara finansial dengan investasi awal **Rp75.000.000**, gaji penuh UMK Solo Raya 2026 sejak Tahun 1, **NPV +Rp377.644.226**, **IRR 135,8%**, dan ***Payback Period* 1,26 tahun**.
 
 ## Rencana Langkah Selanjutnya (3–6 Bulan ke Depan)
 
