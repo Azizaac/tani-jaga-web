@@ -35,7 +35,7 @@ html,
 body {
   margin: 0;
   height: 100%;
-  font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.5;
   color: var(--ink);
@@ -336,9 +336,62 @@ p {
   cursor: pointer;
 }
 
-.cam-btn:hover {
+.cam-btn:hover,
+.cam-btn[aria-pressed="true"] {
   background: var(--green-soft);
   color: var(--green);
+}
+
+.sensor-legend {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  max-width: 360px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.sensor-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lg-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.rope-box {
+  margin-top: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.rope-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.rope-sub {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-top: 2px;
 }
 
 .stage-hint {
@@ -561,17 +614,19 @@ p {
 .stepper {
   display: inline-flex;
   align-items: center;
+  padding: 8px 10px;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
   background: var(--surface);
 }
 
 .step-btn {
-  width: 42px;
-  height: 46px;
+  width: 34px;
+  height: 30px;
   border: 0;
+  border-radius: 6px;
   background: transparent;
-  font-size: 1.3rem;
+  font-size: 1.25rem;
   font-weight: 700;
   cursor: pointer;
   color: var(--green);
@@ -1374,7 +1429,7 @@ p {
 }
 
 .r-foot {
-  font-size: 0.78rem;
+  font-size: 0.85rem;
   color: var(--muted);
   text-align: center;
 }
@@ -1428,9 +1483,9 @@ p {
   margin-bottom: 10px;
 }
 
-.tier-notes h4 {
+.tier-notes h3 {
   margin: 0 0 4px;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
 }
 
 /* ---------- Toast ---------- */
@@ -1488,7 +1543,8 @@ p {
     padding: 10px 14px;
   }
   .brand-tag,
-  .stage-hint {
+  .stage-hint,
+  .sensor-legend {
     display: none;
   }
   .tabs {

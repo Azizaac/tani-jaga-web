@@ -51,23 +51,13 @@
     }
   }
 
-  const PEST_LEVEL = {
-    AMAN: { label: 'Aman', tone: 'ok' },
-    WASPADA: { label: 'Waspada', tone: 'warn' },
-    'WASPADA TINGGI': { label: 'Bahaya', tone: 'danger' },
-  };
-
-  function pestLevel(level) {
-    return PEST_LEVEL[level] || PEST_LEVEL.AMAN;
-  }
-
   function rupiah(num) {
     const rounded = Math.round(num);
     const abs = Math.abs(rounded).toLocaleString('id-ID');
     return rounded < 0 ? '-Rp' + abs : 'Rp' + abs;
   }
 
-  const api = { describeWater, describeMoisture, plotStatus, headline, pestLevel, rupiah };
+  const api = { describeWater, describeMoisture, plotStatus, headline, rupiah };
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;

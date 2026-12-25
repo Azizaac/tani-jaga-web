@@ -66,10 +66,12 @@ function makeGrassBundTexture() {
   return tex;
 }
 
-const STAGE_COLORS = {
-  vegetatif: new THREE.Color('#47942b'),
-  generatif: new THREE.Color('#6ea32b'),
-  prapanen: new THREE.Color('#d1a332'),
+const STAGE_VISUALS = {
+  awaltanam: { color: new THREE.Color('#65b83b'), heightScale: 0.46 },
+  vegetatif: { color: new THREE.Color('#47942b'), heightScale: 0.85 },
+  pembungaan: { color: new THREE.Color('#35822b'), heightScale: 1.05 },
+  generatif: { color: new THREE.Color('#80a828'), heightScale: 1.12 },
+  prapanen: { color: new THREE.Color('#d1a332'), heightScale: 1.14 },
 };
 
 export function createPaddy3DScene(container, onSelectPlot) {
@@ -165,7 +167,8 @@ export function createPaddy3DScene(container, onSelectPlot) {
   });
   const matWood = new THREE.MeshStandardMaterial({ color: '#6e4e32', roughness: 0.88 });
   const matRoof = new THREE.MeshStandardMaterial({ color: '#8c442b', roughness: 0.78 });
-  const matTrailCam = new THREE.MeshStandardMaterial({ color: '#3b4a36', roughness: 0.65, metalness: 0.1 });
+  const matSoilProbe = new THREE.MeshStandardMaterial({ color: '#10b981', roughness: 0.35, metalness: 0.3 });
+  const matMetalProbe = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.25, metalness: 0.85 });
 
   // Surrounding distant rice-field valley floor + subtle horizon hills for depth
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(180, 180), matGround);
@@ -210,7 +213,6 @@ export function createPaddy3DScene(container, onSelectPlot) {
   const pickTargets = []; // meshes for raycast click selection
   const flowDroplets = []; // animated blue water pulses along pipe
   let gatewayGroup = null;
-  let trailCamGroup = null;
   let currentLayoutSig = null;
   let currentWorldHalfSpan = 14;
   let currentState = null;
@@ -380,8 +382,9 @@ export function createPaddy3DScene(container, onSelectPlot) {
     const density = isMobile ? 0.65 : 1;
     const cols = Math.max(5, Math.min(14, Math.round(innerW * 3 * density)));
     const rows = Math.max(6, Math.min(14, Math.round(innerD * 2.5 * density)));
+    const vis = STAGE_VISUALS[plot.stageId] || STAGE_VISUALS.vegetatif;
     const bladeMat = new THREE.MeshStandardMaterial({
-      color: STAGE_COLORS[plot.stageId] || STAGE_COLORS.vegetatif,
+      color: vis.color.clone(),
       roughness: 0.78,
       metalness: 0,
     });
@@ -400,7 +403,7 @@ export function createPaddy3DScene(container, onSelectPlot) {
           const oz = bz + (Math.random() - 0.5) * 0.06;
           const rotZ = (b === 0 ? -0.14 : 0.14) + (Math.random() - 0.5) * 0.08;
           const rotX = (Math.random() - 0.5) * 0.16;
-          const scaleY = 0.78 + Math.random() * 0.38;
+          const scaleY = (0.78 + Math.random() * 0.34) * vis.heightScale;
           dummy.position.set(ox, 0.25, oz);
           dummy.rotation.set(rotX, Math.random() * Math.PI, rotZ);
           dummy.scale.set(1, scaleY, 1);
@@ -414,169 +417,194 @@ export function createPaddy3DScene(container, onSelectPlot) {
     riceInst.instanceMatrix.needsUpdate = true;
     group.add(riceInst);
 
+    // Branch 1" PVC Pipe(s), Motorized Valve(s), AWD Tube(s), Solar Node(s) & Soil Probe(s) scaled by plot area!
+    const hw = plot.hw || { nodes: 1, soilProbes: 1, waterTubes: 1, valves: 1 };
+    const nodeCount = Math.min(3, hw.nodes || 1);
+    const soilCount = Math.min(4, hw.soilProbes || 1);
     const frontLocalZ = plotDepth / 2;
     const pipeLocalZ = 3.15 - zOffset;
     const branchLen = Math.max(0.95, pipeLocalZ - (frontLocalZ - 0.4));
-    const branchX = -Math.min(0.45, plotWidth * 0.12);
-
-    // Branch 1" PVC Pipe from front main 2" pipe into paddy plot
-    const branchPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, branchLen, 10), matPvcBranch);
-    branchPipe.rotation.x = Math.PI / 2;
-    branchPipe.position.set(branchX, 0.36, pipeLocalZ - branchLen / 2);
-    branchPipe.castShadow = true;
-    group.add(branchPipe);
-
-    // Tee connector on main pipe
-    const tee = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.24, 12), matPvcMain);
-    tee.rotation.z = Math.PI / 2;
-    tee.position.set(branchX, 0.36, pipeLocalZ);
-    group.add(tee);
-
-    // Brass Motorized Ball Valve 1" + Actuator Box + Status LED
     const valveLocalZ = pipeLocalZ - 0.4;
-    const valveGroup = new THREE.Group();
-    valveGroup.position.set(branchX, 0.36, valveLocalZ);
-    const valveBody = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.26, 12), matBrass);
-    valveBody.rotation.x = Math.PI / 2;
-    valveGroup.add(valveBody);
 
-    const actuator = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.2), matActuator);
-    actuator.position.y = 0.16;
-    actuator.castShadow = true;
-    valveGroup.add(actuator);
+    const valveLedMats = [];
+    const splashRings = [];
+    const splashMats = [];
+    const awdWaterCols = [];
+    let primaryBranchX = 0;
+    let primaryAwdX = 0;
+    let primaryAwdZ = frontLocalZ - 0.72;
 
-    const valveLedMat = new THREE.MeshStandardMaterial({
-      color: '#22c55e',
-      emissive: '#14532d',
-      emissiveIntensity: 0.7,
-      roughness: 0.2,
-    });
-    const valveLed = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 12), valveLedMat);
-    valveLed.position.y = 0.27;
-    valveGroup.add(valveLed);
-    group.add(valveGroup);
+    for (let n = 0; n < nodeCount; n++) {
+      const slotFrac = nodeCount === 1 ? 0.5 : (n + 0.5) / nodeCount;
+      const slotCenterX = -innerW / 2 + slotFrac * innerW;
+      const branchX = nodeCount === 1 ? -Math.min(0.45, plotWidth * 0.12) : slotCenterX - 0.35;
+      if (n === 0) primaryBranchX = branchX;
 
-    // Parallel Manual Bypass PVC 1" + Red Stop Kran beside motorized valve
-    const bypassPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.65, 8), matPvcBranch);
-    bypassPipe.rotation.x = Math.PI / 2;
-    bypassPipe.position.set(branchX + 0.37, 0.36, valveLocalZ);
-    group.add(bypassPipe);
-    const stopKran = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.05), matBypassRed);
-    stopKran.position.set(branchX + 0.37, 0.44, valveLocalZ);
-    group.add(stopKran);
+      const branchPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, branchLen, 10), matPvcBranch);
+      branchPipe.rotation.x = Math.PI / 2;
+      branchPipe.position.set(branchX, 0.36, pipeLocalZ - branchLen / 2);
+      branchPipe.castShadow = true;
+      group.add(branchPipe);
 
-    // Water splash ring at branch pipe exit inside plot
-    const splashMat = new THREE.MeshBasicMaterial({ color: '#67d4f6', transparent: true, opacity: 0 });
-    const splashRing = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.32, 20), splashMat);
-    splashRing.rotation.x = -Math.PI / 2;
-    splashRing.position.set(branchX, 0.31, frontLocalZ - 0.52);
-    group.add(splashRing);
+      const tee = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.24, 12), matPvcMain);
+      tee.rotation.z = Math.PI / 2;
+      tee.position.set(branchX, 0.36, pipeLocalZ);
+      group.add(tee);
 
-    // Transparent Cutaway AWD Observation Tube on front-right inside paddy
-    const awdX = Math.max(0.55, innerW / 2 - 0.38);
-    const awdZ = frontLocalZ - 0.72;
-    const awdGroup = new THREE.Group();
-    awdGroup.position.set(awdX, 0.24, awdZ);
+      const valveGroup = new THREE.Group();
+      valveGroup.position.set(branchX, 0.36, valveLocalZ);
+      const valveBody = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.26, 12), matBrass);
+      valveBody.rotation.x = Math.PI / 2;
+      valveGroup.add(valveBody);
 
-    const awdOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.92, 16, 1, true), matTubeGlass);
-    awdOuter.position.y = 0.24;
-    awdGroup.add(awdOuter);
+      const actuator = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.2), matActuator);
+      actuator.position.y = 0.16;
+      actuator.castShadow = true;
+      valveGroup.add(actuator);
 
-    const zeroRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.145, 0.012, 8, 20),
-      new THREE.MeshBasicMaterial({ color: '#5c3f21' })
-    );
-    zeroRing.rotation.x = Math.PI / 2;
-    zeroRing.position.y = 0.12;
-    awdGroup.add(zeroRing);
+      const valveLedMat = new THREE.MeshStandardMaterial({
+        color: '#22c55e',
+        emissive: '#14532d',
+        emissiveIntensity: 0.7,
+        roughness: 0.2,
+      });
+      const valveLed = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 12), valveLedMat);
+      valveLed.position.y = 0.27;
+      valveGroup.add(valveLed);
+      valveLedMats.push(valveLedMat);
+      group.add(valveGroup);
 
-    const awdWaterCol = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.115, 0.115, 1, 14),
-      new THREE.MeshStandardMaterial({ color: '#0ea5e9', roughness: 0.2, metalness: 0.1 })
-    );
-    awdWaterCol.position.y = 0.05;
-    awdGroup.add(awdWaterCol);
+      const bypassPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.65, 8), matPvcBranch);
+      bypassPipe.rotation.x = Math.PI / 2;
+      bypassPipe.position.set(branchX + 0.37, 0.36, valveLocalZ);
+      group.add(bypassPipe);
+      const stopKran = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.05), matBypassRed);
+      stopKran.position.set(branchX + 0.37, 0.44, valveLocalZ);
+      group.add(stopKran);
 
-    const awdCap = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.15, 0.11, 16), matActuator);
-    awdCap.position.y = 0.72;
-    awdCap.castShadow = true;
-    awdGroup.add(awdCap);
-    group.add(awdGroup);
+      const splashMat = new THREE.MeshBasicMaterial({ color: '#67d4f6', transparent: true, opacity: 0 });
+      const splashRing = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.32, 20), splashMat);
+      splashRing.rotation.x = -Math.PI / 2;
+      splashRing.position.set(branchX, 0.31, frontLocalZ - 0.52);
+      group.add(splashRing);
+      splashRings.push(splashRing);
+      splashMats.push(splashMat);
 
-    // Solar IoT Node Pole on right bund corner
-    const nodeX = plotWidth / 2 - 0.28;
-    const nodeGroup = new THREE.Group();
-    nodeGroup.position.set(nodeX, 0.22, frontLocalZ - 0.1);
+      // Transparent Cutaway AWD Observation Tube per node
+      const awdX = nodeCount === 1 ? Math.max(0.55, innerW / 2 - 0.38) : slotCenterX + 0.45;
+      const awdZ = frontLocalZ - 0.72;
+      if (n === 0) {
+        primaryAwdX = awdX;
+        primaryAwdZ = awdZ;
+      }
+      const awdGroup = new THREE.Group();
+      awdGroup.position.set(awdX, 0.24, awdZ);
 
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 1.85, 10), matPole);
-    pole.position.y = 0.92;
-    pole.castShadow = true;
-    nodeGroup.add(pole);
+      const awdOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.92, 16, 1, true), matTubeGlass);
+      awdOuter.position.y = 0.24;
+      awdGroup.add(awdOuter);
 
-    const ipBox = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.18), matBoxIp65);
-    ipBox.position.set(0, 1.18, 0.1);
-    ipBox.castShadow = true;
-    nodeGroup.add(ipBox);
+      const zeroRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.145, 0.012, 8, 20),
+        new THREE.MeshBasicMaterial({ color: '#5c3f21' })
+      );
+      zeroRing.rotation.x = Math.PI / 2;
+      zeroRing.position.y = 0.12;
+      awdGroup.add(zeroRing);
 
-    const solarPanel = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.04, 0.46), matSolarFrame);
-    solarPanel.position.set(0, 1.88, 0);
-    solarPanel.rotation.x = 0.36;
-    solarPanel.castShadow = true;
-    const solarFace = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.4), matSolar);
-    solarFace.rotation.x = -Math.PI / 2;
-    solarFace.position.y = 0.023;
-    solarPanel.add(solarFace);
-    nodeGroup.add(solarPanel);
+      const awdWaterCol = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.115, 0.115, 1, 14),
+        new THREE.MeshStandardMaterial({ color: '#0ea5e9', roughness: 0.2, metalness: 0.1 })
+      );
+      awdWaterCol.position.y = 0.05;
+      awdGroup.add(awdWaterCol);
+      awdWaterCols.push(awdWaterCol);
 
-    const pirShroud = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.12, 10), matPvcBranch);
-    pirShroud.rotation.x = Math.PI / 3;
-    pirShroud.position.set(0, 0.75, -0.08);
-    nodeGroup.add(pirShroud);
-    group.add(nodeGroup);
+      const awdCap = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.15, 0.11, 16), matActuator);
+      awdCap.position.y = 0.72;
+      awdCap.castShadow = true;
+      awdGroup.add(awdCap);
+      group.add(awdGroup);
 
-    // Pest Radar Alert Ring
-    const pestRingMat = new THREE.MeshBasicMaterial({
-      color: '#f59e0b',
-      transparent: true,
-      opacity: 0,
-      side: THREE.DoubleSide,
-    });
-    const pestRing = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.52, 28), pestRingMat);
-    pestRing.rotation.x = -Math.PI / 2;
-    pestRing.position.set(awdX, 0.45, awdZ + 0.2);
-    group.add(pestRing);
+      // Solar IoT Node Pole (Box IP65 + Solar 10Wp + PIR + Mic)
+      const nodeX = nodeCount === 1 ? plotWidth / 2 - 0.28 : slotCenterX + 0.72;
+      const nodeGroup = new THREE.Group();
+      nodeGroup.position.set(Math.min(plotWidth / 2 - 0.25, nodeX), 0.22, frontLocalZ - 0.1);
+
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 1.85, 10), matPole);
+      pole.position.y = 0.92;
+      pole.castShadow = true;
+      nodeGroup.add(pole);
+
+      const ipBox = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.34, 0.18), matBoxIp65);
+      ipBox.position.set(0, 1.18, 0.1);
+      ipBox.castShadow = true;
+      nodeGroup.add(ipBox);
+
+      const solarPanel = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.04, 0.46), matSolarFrame);
+      solarPanel.position.set(0, 1.88, 0);
+      solarPanel.rotation.x = 0.36;
+      solarPanel.castShadow = true;
+      const solarFace = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.4), matSolar);
+      solarFace.rotation.x = -Math.PI / 2;
+      solarFace.position.y = 0.023;
+      solarPanel.add(solarFace);
+      nodeGroup.add(solarPanel);
+      group.add(nodeGroup);
+    }
+
+    // Visible Soil Moisture Probes planted across the plot (1 probe per 2.500 m2!)
+    for (let s = 0; s < soilCount; s++) {
+      const fx = soilCount === 1 ? 0.15 : -innerW * 0.34 + (s / (soilCount - 1)) * innerW * 0.68;
+      const fz = s % 2 === 0 ? innerD * 0.16 : -innerD * 0.18;
+      const probeGroup = new THREE.Group();
+      probeGroup.position.set(fx, 0.25, fz);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.07), matSoilProbe);
+      head.position.y = 0.15;
+      const prong1 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.18, 6), matMetalProbe);
+      prong1.position.set(-0.03, 0.02, 0);
+      const prong2 = prong1.clone();
+      prong2.position.x = 0.03;
+      probeGroup.add(head, prong1, prong2);
+      group.add(probeGroup);
+    }
 
     worldGroup.add(group);
 
     plotMeshes.set(plot.id, {
       group,
       xCenter,
-      branchWorldX: xCenter + branchX,
-      awdWorldX: xCenter + awdX,
-      awdWorldZ: zOffset + awdZ,
+      branchWorldX: xCenter + primaryBranchX,
+      awdWorldX: xCenter + primaryAwdX,
+      awdWorldZ: zOffset + primaryAwdZ,
       waterPlane,
       waterMat,
       riceInst,
       bladeMat,
       baseTransforms,
-      valveLedMat,
-      splashRing,
-      splashMat,
-      awdWaterCol,
+      stageHeightScale: vis.heightScale,
+      valveLedMats,
+      splashRings,
+      splashMats,
+      awdWaterCols,
       selRing,
-      pestRing,
-      pestRingMat,
     });
   }
 
   function layoutSignature(state) {
-    return state.scale + '|' + state.plots.map((p) => p.id + ':' + (p.widthM || 20) + 'x' + (p.lengthM || 100)).join(',');
+    return (
+      state.scale +
+      '|' +
+      state.plots
+        .map((p) => p.id + ':' + (p.widthM || 20) + 'x' + (p.lengthM || 100) + ':' + ((p.hw && p.hw.nodes) || 1) + ':' + ((p.hw && p.hw.soilProbes) || 1))
+        .join(',')
+    );
   }
 
   const sharedMats = new Set([
     matGround, matBund, matMud, matPvcMain, matPvcBranch, matBrass, matActuator,
     matBypassRed, matPole, matBoxIp65, matSolar, matSolarFrame, matTubeGlass,
-    matWood, matRoof, matTrailCam,
+    matWood, matRoof, matSoilProbe, matMetalProbe,
   ]);
 
   function disposeWorldResources() {
@@ -602,7 +630,6 @@ export function createPaddy3DScene(container, onSelectPlot) {
     pickTargets.length = 0;
     flowDroplets.length = 0;
     gatewayGroup = null;
-    trailCamGroup = null;
 
     const plots = state.plots;
     const gap = 0.35;
@@ -636,29 +663,6 @@ export function createPaddy3DScene(container, onSelectPlot) {
       buildPlotUnit(plot, centers[i], dims[i].w, dims[i].d);
     });
 
-    // Pro Tier Trail Camera on far-right bund corner
-    const tcGroup = new THREE.Group();
-    tcGroup.position.set(totalW / 2 + 1.1, 0, 2.15);
-    const tcStake = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.35, 8), matWood);
-    tcStake.position.y = 0.68;
-    tcStake.castShadow = true;
-    tcGroup.add(tcStake);
-    const tcBody = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.16), matTrailCam);
-    tcBody.position.set(0, 1.18, 0);
-    tcBody.rotation.y = -0.5;
-    tcBody.castShadow = true;
-    const tcLens = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.04, 0.04, 0.05, 12),
-      new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.15, metalness: 0.6 })
-    );
-    tcLens.rotation.x = Math.PI / 2;
-    tcLens.position.set(0, 0.04, -0.09);
-    tcBody.add(tcLens);
-    tcGroup.add(tcBody);
-    tcGroup.visible = state.sensorTier === 'pro';
-    trailCamGroup = tcGroup;
-    worldGroup.add(tcGroup);
-
     const dropGeo = new THREE.SphereGeometry(0.095, 10, 10);
     const dropMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
     for (let i = 0; i < 14; i++) {
@@ -680,16 +684,11 @@ export function createPaddy3DScene(container, onSelectPlot) {
       rebuildWorld(state);
     }
 
-    if (gatewayGroup) gatewayGroup.visible = state.scale === 'komunitas';
-    if (trailCamGroup) trailCamGroup.visible = state.sensorTier === 'pro';
-
-    // Check if any plot is in night rat-trigger mode -> shift lighting to dusk/night gently
-    const activePlot = state.plots.find((p) => p.id === state.activePlotId) || state.plots[0];
-    const isNight = activePlot && activePlot.pestSignals && activePlot.pestSignals.timeOfDay === 'malam';
-    scene.background.copy(isNight ? nightSky : daySky);
-    scene.fog.color.copy(isNight ? nightSky : daySky);
-    sunLight.intensity = isNight ? 0.55 : 1.65;
-    hemiLight.intensity = isNight ? 0.45 : 0.95;
+    if (gatewayGroup) gatewayGroup.visible = state.scale === 'komunitas' || state.plots.some((p) => p.hw && p.hw.nodes > 1);
+    scene.background.copy(daySky);
+    scene.fog.color.copy(daySky);
+    sunLight.intensity = 1.65;
+    hemiLight.intensity = 0.95;
 
     state.plots.forEach((plot) => {
       const refs = plotMeshes.get(plot.id);
@@ -698,8 +697,10 @@ export function createPaddy3DScene(container, onSelectPlot) {
       // Selection outline
       refs.selRing.material.opacity = plot.id === state.activePlotId ? 0.95 : 0;
 
-      // Crop color by growth stage
-      refs.bladeMat.color.copy(STAGE_COLORS[plot.stageId] || STAGE_COLORS.vegetatif);
+      // Crop color & height by growth stage (0–14 HST short seedlings -> 96–115 HST tall golden)
+      const vis = STAGE_VISUALS[plot.stageId] || STAGE_VISUALS.vegetatif;
+      refs.bladeMat.color.copy(vis.color);
+      refs.stageHeightScale = vis.heightScale;
 
       // Surface paddy water plane height: visible above mud (y=0.27..0.38) when > 0 cm
       if (plot.paddyWaterCm > 0) {
@@ -712,37 +713,27 @@ export function createPaddy3DScene(container, onSelectPlot) {
         refs.waterPlane.visible = false; // air surut ke bawah permukaan tanah
       }
 
-      // Inner AWD observation tube water column (maps -20 cm .. +10 cm to height 0.04 .. 0.62)
+      // Inner AWD observation tube water column(s)
       const norm = Math.max(0.05, Math.min(1, (plot.paddyWaterCm + 20) / 30));
       const colH = 0.05 + norm * 0.58;
-      refs.awdWaterCol.scale.y = colH;
-      refs.awdWaterCol.position.y = -0.2 + colH / 2;
+      refs.awdWaterCols.forEach((col) => {
+        col.scale.y = colH;
+        col.position.y = -0.2 + colH / 2;
+      });
 
-      // Valve LED state
-      if (plot.pipeLeakDetected || (plot.valveOpen && plot.flowRateLpm < 2)) {
-        refs.valveLedMat.color.set('#f87171');
-        refs.valveLedMat.emissive.set('#b91c1c');
-      } else if (plot.valveOpen) {
-        refs.valveLedMat.color.set('#38bdf8');
-        refs.valveLedMat.emissive.set('#0284c7');
-      } else {
-        refs.valveLedMat.color.set('#4ade80');
-        refs.valveLedMat.emissive.set('#14532d');
-      }
-
-      // Pest spatial radar ring
-      const hasPestAlert =
-        (plot.pestSignals.timeOfDay === 'malam' && plot.pestSignals.pirTriggered && plot.pestSignals.acousticTriggered) ||
-        (plot.pestSignals.timeOfDay === 'siang' && plot.pestSignals.acousticTriggered) ||
-        plot.farmerReports.length > 0;
-      refs.pestRing.userData.active = hasPestAlert;
-      if (!hasPestAlert) {
-        refs.pestRingMat.opacity = 0;
-      } else {
-        const isBird = plot.pestSignals.timeOfDay === 'siang' && plot.pestSignals.acousticTriggered;
-        refs.pestRing.position.y = isBird ? 1.25 : 0.46; // Canopy height for birds, bund ground for rats
-        refs.pestRingMat.color.set(isNight ? '#ef4444' : '#f59e0b');
-      }
+      // Valve LED state(s)
+      refs.valveLedMats.forEach((ledMat) => {
+        if (plot.pipeLeakDetected || (plot.valveOpen && plot.flowRateLpm < 2)) {
+          ledMat.color.set('#f87171');
+          ledMat.emissive.set('#b91c1c');
+        } else if (plot.valveOpen) {
+          ledMat.color.set('#38bdf8');
+          ledMat.emissive.set('#0284c7');
+        } else {
+          ledMat.color.set('#4ade80');
+          ledMat.emissive.set('#14532d');
+        }
+      });
     });
   }
 
@@ -872,6 +863,7 @@ export function createPaddy3DScene(container, onSelectPlot) {
 
         if (updateSway) {
           const bt = refs.baseTransforms;
+          const hMult = refs.stageHeightScale ? refs.stageHeightScale / (STAGE_VISUALS[plot.initialStageId]?.heightScale || 0.85) : 1;
           for (let i = 0; i < bt.length; i++) {
             const item = bt[i];
             swayDummy.position.set(item.ox, 0.25, item.oz);
@@ -880,7 +872,7 @@ export function createPaddy3DScene(container, onSelectPlot) {
               item.rotY,
               item.rotZ + Math.cos(elapsed * 1.7 + item.phase) * windAmp * 0.7
             );
-            swayDummy.scale.set(1, item.scaleY, 1);
+            swayDummy.scale.set(1, item.scaleY * hMult, 1);
             swayDummy.updateMatrix();
             refs.riceInst.setMatrixAt(i, swayDummy.matrix);
           }
@@ -889,17 +881,11 @@ export function createPaddy3DScene(container, onSelectPlot) {
 
         if (plot.valveOpen && plot.flowRateLpm >= 2) {
           const s = 0.7 + ((elapsed * 1.8) % 1) * 1.5;
-          refs.splashRing.scale.set(s, s, 1);
-          refs.splashMat.opacity = Math.max(0, 0.85 * (1 - ((elapsed * 1.8) % 1)));
+          const op = Math.max(0, 0.85 * (1 - ((elapsed * 1.8) % 1)));
+          refs.splashRings.forEach((sr) => sr.scale.set(s, s, 1));
+          refs.splashMats.forEach((sm) => (sm.opacity = op));
         } else {
-          refs.splashMat.opacity = 0;
-        }
-
-        if (refs.pestRing.userData.active) {
-          const p = (elapsed * 1.15) % 1;
-          const sc = 0.8 + p * 2.6;
-          refs.pestRing.scale.set(sc, sc, 1);
-          refs.pestRingMat.opacity = 0.85 * (1 - p);
+          refs.splashMats.forEach((sm) => (sm.opacity = 0));
         }
       });
 

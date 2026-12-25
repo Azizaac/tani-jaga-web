@@ -1,13 +1,15 @@
 import { createPaddy3DScene } from './scene3d.js';
 
-const { PADDY_STAGES, evaluateIrrigation, buildClusterQueue, evaluatePestRisk } = window.TaniJagaEngine;
-const { SENSOR_TIERS, calculatePackage, toSpreadsheetTsv } = window.TaniJagaPricing;
+const { PADDY_STAGES, getEffectiveThresholdCm, evaluateIrrigation, buildClusterQueue } = window.TaniJagaEngine;
+const { SENSOR_TIERS, calcPlotHardware, calculatePackage, toSpreadsheetTsv } = window.TaniJagaPricing;
 const Copy = window.TaniJagaCopy;
 
 const STAGE_PLAIN = {
-  vegetatif: 'Fase tumbuh anakan',
-  generatif: 'Fase pengisian bulir',
-  prapanen: 'Jelang panen',
+  awaltanam: 'Awal tanam (0–14 HST)',
+  vegetatif: 'Tumbuh anakan · AWD (15–50 HST)',
+  pembungaan: 'Bunting & berbunga · Kritis (51–75 HST)',
+  generatif: 'Pengisian bulir (76–95 HST)',
+  prapanen: 'Jelang panen (96–115 HST)',
 };
 
 const TIER_PLAIN = { ekonomis: 'Hemat', medium: 'Rekomendasi', pro: 'Tahan lama' };
@@ -42,14 +44,18 @@ const PRESET_SPECS = {
   ],
 };
 
-function makePlot(id, name, owner, widthM, lengthM, stageId, paddyWaterCm, soilMoisture) {
+function makePlot(id, name, owner, widthM, lengthM, stageId, paddyWaterCm, soilMoisture, soilType = 'lempung') {
+  const areaM2 = widthM * lengthM;
   return {
     id,
     name,
     owner,
     widthM,
     lengthM,
-    areaM2: widthM * lengthM,
+    areaM2,
+    soilType,
+    initialStageId: stageId,
+    hw: calcPlotHardware(areaM2),
     stageId,
     paddyWaterCm,
     soilMoisture,
@@ -61,21 +67,20 @@ function makePlot(id, name, owner, widthM, lengthM, stageId, paddyWaterCm, soilM
     remainingSec: 0,
     totalSec: 0,
     deliveredLiters: 0,
-    pestSignals: { pirTriggered: false, acousticTriggered: false, timeOfDay: 'siang', windKmh: 9 },
-    farmerReports: [],
   };
 }
 
 function buildPlotsFromSpecs(specs) {
+  // 5 petak default menampilkan 1 siklus penuh padi (0–115 HST) secara nyata di 3D!
   const templates = [
-    ['vegetatif', -15, 54],
-    ['generatif', -2, 64],
-    ['vegetatif', -7, 68],
-    ['generatif', 3, 82],
-    ['prapanen', -9, 46],
+    ['awaltanam', 2, 84],     // 0–14 HST: bibit pendek, genangan dangkal +2 cm
+    ['pembungaan', 0, 74],    // 51–75 HST: fase berbunga kritis (batas +1 cm -> Prioritas #1)
+    ['vegetatif', -15, 54],   // 15–50 HST: Safe AWD -15 cm -> Prioritas #2
+    ['generatif', 2, 80],     // 76–95 HST: pengisian bulir, macak-macak aman
+    ['prapanen', -9, 46],     // 96–115 HST: padi kuning emas, tahan pengairan
   ];
   return specs.map((spec, i) => {
-    const [stageId, cm, moist] = specs.length === 1 ? ['generatif', -2, 64] : templates[i % templates.length];
+    const [stageId, cm, moist] = specs.length === 1 ? ['pembungaan', 0, 74] : templates[i % templates.length];
     const name = specs.length === 1 ? 'Sawah saya' : 'Sawah ' + (i + 1);
     return makePlot('sawah' + (i + 1), name, spec.owner, spec.widthM, spec.lengthM, stageId, cm, moist);
   });
@@ -144,15 +149,6 @@ const els = {
   skipBox: $('skip-box'),
   whyConf: $('why-conf'),
   whyList: $('why-list'),
-  pestStatus: $('pest-status'),
-  pestStatusText: $('pest-status-text'),
-  pestTitle: $('pest-title'),
-  pestTip: $('pest-tip'),
-  pestSummary: $('pest-summary'),
-  pestList: $('pest-list'),
-  pestForm: $('pest-form'),
-  pestType: $('pest-type'),
-  pestNote: $('pest-note'),
   logList: $('log-list'),
   techList: $('tech-list'),
   sliderWater: $('slider-water'),
@@ -162,6 +158,7 @@ const els = {
   sliderRain: $('slider-rain'),
   outRain: $('out-rain'),
   selectStage: $('select-stage'),
+  selectSoil: $('select-soil'),
   toast: $('toast'),
   rSum: $('r-sum'),
   rUpfront: $('r-upfront'),
@@ -179,6 +176,8 @@ const els = {
   splitModeWrap: $('split-mode-wrap'),
   btnAddPlot: $('btn-add-plot'),
   cfgSponsorPipe: $('cfg-sponsor-pipe'),
+  sensorLegend: $('sensor-legend'),
+  btnLegend: $('btn-legend'),
   bomTable: $('bom-table'),
   finGrid: $('fin-grid'),
   tierNotes: $('tier-notes'),
@@ -242,7 +241,6 @@ function renderField() {
   const plot = activePlot();
   const stage = PADDY_STAGES[plot.stageId];
   const irr = evaluateIrrigation(plot, state.weather);
-  const pest = evaluatePestRisk(plot, plot.pestSignals, plot.farmerReports);
   const queue = buildClusterQueue(state.plots, state.weather);
   const busy = busyPlot();
   const running = plot.valveOpen && plot.flowRateLpm >= 2;
@@ -280,6 +278,7 @@ function renderField() {
   // Ringkasan sawah
   const st = Copy.plotStatus(irr.action, plot.valveOpen);
   els.pName.textContent = plot.name + (plot.owner && plot.owner !== 'Sawah saya' ? ' · ' + plot.owner : '');
+  const hwNote = plot.hw.nodes > 1 || plot.hw.soilProbes > 1 ? ' · ' + plot.hw.nodes + ' node, ' + plot.hw.soilProbes + ' sensor tanah' : '';
   els.pStage.textContent =
     STAGE_PLAIN[plot.stageId] +
     ' · ' +
@@ -288,17 +287,20 @@ function renderField() {
     plot.lengthM +
     ' m (' +
     plot.areaM2.toLocaleString('id-ID') +
-    ' m²)';
+    ' m²' +
+    hwNote +
+    ')';
   els.pStatusText.textContent = st.label;
   setTone(els.pStatus, st.tone);
   els.pHeadline.textContent = running
     ? 'Air sedang dialirkan ke ' + plot.name + '.'
     : Copy.headline(irr.action, plot.name, irr.recommendedMinutes);
 
+  const effThreshold = getEffectiveThresholdCm(stage, plot.soilType);
   els.fWater.textContent = Copy.describeWater(plot.paddyWaterCm);
   els.fWaterSub.textContent = stage.holdForHarvest
-    ? 'Sedang sengaja dikeringkan'
-    : 'Batas aman: ' + Copy.describeWater(stage.awdThresholdCm).toLowerCase();
+    ? 'Sedang sengaja dikeringkan menjelang panen'
+    : 'Batas aman (' + (plot.soilType === 'berpasir' && stage.usesSafeAwd ? 'tanah berpasir' : stage.hstRange) + '): ' + Copy.describeWater(effThreshold).toLowerCase();
   els.fSoil.textContent = Copy.describeMoisture(plot.soilMoisture) + ' (' + plot.soilMoisture + '%)';
   if (running) els.fFlow.textContent = plot.flowRateLpm + ' liter per menit';
   else if (plot.pipeLeakDetected) els.fFlow.textContent = plot.flowRateLpm + ' liter per menit (bocor)';
@@ -366,15 +368,6 @@ function renderField() {
   els.whyConf.textContent = 'AI yakin ' + irr.confidence + '%. Keputusan akhir tetap di tangan petani.';
   fillList(els.whyList, irr.reasons);
 
-  // Hama
-  const pl = Copy.pestLevel(pest.level);
-  els.pestStatusText.textContent = pl.label;
-  setTone(els.pestStatus, pl.tone);
-  els.pestTitle.textContent = pest.suspectedPest;
-  els.pestTip.textContent = pest.recommendations[0] || '';
-  els.pestSummary.textContent = pest.summary;
-  fillList(els.pestList, pest.recommendations);
-
   // Riwayat
   els.logList.replaceChildren(
     ...state.log.map((item) => {
@@ -393,19 +386,18 @@ function renderField() {
     })
   );
 
-  // Alat terpasang
+  // Alat terpasang di petak terpilih (fokus murni irigasi pipa tenaga surya)
   const t = SENSOR_TIERS[state.sensorTier];
   fillList(els.techList, [
-    'Kualitas alat: ' + TIER_PLAIN[state.sensorTier],
-    'Sensor tanah: ' + t.soilSensor.name,
-    'Sensor tinggi air: ' + t.waterSensor.name,
-    'Keran otomatis: ' + t.valveUnit.name,
-    'Pengukur aliran: ' + t.flowSensor.name,
-    'Sensor hama: ' + t.pestNode.name,
-    'Listrik: ' + t.powerBox.name,
+    'Kualitas alat: ' + TIER_PLAIN[state.sensorTier] + ' (' + plot.hw.nodes + ' node, ' + plot.hw.soilProbes + ' sensor tanah)',
+    'Sensor tanah: ' + plot.hw.soilProbes + '× ' + t.soilSensor.name + ' (1 per 2.500 m²)',
+    'Sensor tinggi air: ' + plot.hw.waterTubes + '× ' + t.waterSensor.name + ' (1 per 5.000 m²)',
+    'Keran otomatis: ' + plot.hw.valves + '× ' + t.valveUnit.name,
+    'Pengukur aliran: 1× ' + t.flowSensor.name + ' (pangkal pipa)',
+    'Listrik: ' + plot.hw.nodes + '× ' + t.powerBox.name,
     state.scale === 'komunitas'
-      ? 'Internet: 1 alat 4G tenaga surya untuk 5 sawah'
-      : 'Internet: modul 4G tenaga surya di sawah ini',
+      ? 'Internet: 1 Gateway 4G tenaga surya 20Wp bersama'
+      : 'Internet: modul 4G tenaga surya 20Wp mandiri',
     t.extraClusterLabel,
   ]);
 
@@ -417,6 +409,7 @@ function renderField() {
   els.sliderRain.value = state.weather.rainChancePct;
   els.outRain.textContent = state.weather.rainChancePct + '%';
   els.selectStage.value = plot.stageId;
+  els.selectSoil.value = plot.soilType || 'lempung';
 }
 
 // ---------- Render halaman biaya ----------
@@ -452,6 +445,7 @@ function syncPlotsFromCustomSpecs() {
       widthM: p.widthM,
       lengthM: p.lengthM,
       areaM2: p.areaM2,
+      hw: p.hw,
     };
   });
   if (!state.plots.some((p) => p.id === state.activePlotId)) {
@@ -461,13 +455,17 @@ function syncPlotsFromCustomSpecs() {
 
 function renderPlotSpecEditor(pkg) {
   els.landTotalSub.textContent =
-    'Total luas: ' +
+    'Total: ' +
     pkg.scale.totalAreaM2.toLocaleString('id-ID') +
     ' m² (' +
     pkg.scale.totalAreaHa.toLocaleString('id-ID') +
-    ' ha) · Pipa induk otomatis: ' +
+    ' ha) · Pipa induk: ' +
     pkg.scale.pipeMeters +
-    ' m';
+    ' m · Total ' +
+    pkg.scale.totalNodes +
+    ' node & ' +
+    pkg.scale.totalSoilProbes +
+    ' sensor tanah';
 
   els.btnAddPlot.disabled = state.custom.plotSpecs.length >= 10;
   els.splitModeWrap.hidden = state.custom.plotSpecs.length <= 1;
@@ -522,7 +520,9 @@ function renderPlotSpecEditor(pkg) {
       const areaSpan = document.createElement('span');
       areaSpan.className = 'spec-area';
       const area = spec.widthM * spec.lengthM;
-      areaSpan.textContent = area.toLocaleString('id-ID') + ' m²';
+      const hw = calcPlotHardware(area);
+      areaSpan.textContent = area.toLocaleString('id-ID') + ' m² · ' + hw.nodes + 'N/' + hw.soilProbes + 'T';
+      areaSpan.title = hw.nodes + ' node IoT, ' + hw.soilProbes + ' sensor tanah (aturan: 1 sensor tanah per 2.500 m², 1 node per 5.000 m²)';
 
       const delBtn = document.createElement('button');
       delBtn.type = 'button';
@@ -625,7 +625,7 @@ function renderPlan() {
     state.pay === 'sewa'
       ? [
           'Alat sensor dan keran otomatis tenaga surya (tetap milik TaniJaga)',
-          'Saran AI pengairan dan hama di HP',
+          'Saran AI pengairan Safe AWD 5 fase di HP',
           'Internet 4G untuk alat',
           'Perbaikan dan ganti alat rusak wajar',
           'Penyetelan ulang alat tiap musim tanam',
@@ -633,7 +633,7 @@ function renderPlan() {
       : [
           'Alat jadi milik sendiri atau kelompok',
           'Garansi alat 1 tahun',
-          'Langganan saran AI pengairan dan hama',
+          'Langganan saran AI pengairan Safe AWD 5 fase',
           'Internet 4G untuk alat dan data cuaca',
         ]
   );
@@ -731,7 +731,7 @@ function renderPlan() {
     ['Yang perlu diperhatikan', pkg.tier.cons],
   ].forEach(([title, items]) => {
     const wrap = document.createElement('div');
-    const h = document.createElement('h4');
+    const h = document.createElement('h3');
     h.textContent = title;
     const ul = document.createElement('ul');
     ul.className = 'list';
@@ -741,7 +741,7 @@ function renderPlan() {
   });
 
   els.bizNote.textContent =
-    'Catatan finance: tarif sewa mengikuti ukuran masing-masing petak (biaya dasar alat + tarif per 1.000 m²), dan petak >5.000 m² otomatis ditambah 1 probe sensor tanah ekstra.';
+    'Aturan skala sensor: 1 sensor tanah per 2.500 m² (0,25 ha) dan 1 node irigasi lengkap (tabung air, katup, surya) per 5.000 m² (0,5 ha). Harga acuan eceran marketplace Indonesia 2026.';
 }
 
 // ---------- Render utama ----------
@@ -794,7 +794,6 @@ const SIMS = {
     if (plot.stageId === 'prapanen') plot.stageId = 'vegetatif';
     plot.paddyWaterCm = plot.stageId === 'generatif' ? -3 : -16;
     plot.soilMoisture = plot.stageId === 'generatif' ? 60 : 50;
-    plot.pestSignals.timeOfDay = 'siang';
     state.weather = { condition: 'cerah panas', rainChancePct: 15, rainMm: 0, windKmh: 8 };
     return 'Sawah kekeringan';
   },
@@ -829,20 +828,6 @@ const SIMS = {
     plot.pumpReady = false;
     plot.flowRateLpm = 0;
     return 'Pompa mati';
-  },
-  rat(plot) {
-    plot.pestSignals = { pirTriggered: true, acousticTriggered: true, timeOfDay: 'malam', windKmh: 5 };
-    return 'Tikus datang malam';
-  },
-  bird(plot) {
-    plot.pestSignals = { pirTriggered: false, acousticTriggered: true, timeOfDay: 'siang', windKmh: 9 };
-    return 'Burung datang';
-  },
-  wind(plot) {
-    plot.farmerReports = [];
-    plot.pestSignals = { pirTriggered: true, acousticTriggered: false, timeOfDay: 'siang', windKmh: 24 };
-    state.weather.windKmh = 24;
-    return 'Angin kencang';
   },
 };
 
@@ -904,6 +889,10 @@ els.sliderRain.addEventListener('input', () => {
 });
 els.selectStage.addEventListener('change', () => {
   activePlot().stageId = els.selectStage.value;
+  render();
+});
+els.selectSoil.addEventListener('change', () => {
+  activePlot().soilType = els.selectSoil.value;
   render();
 });
 
@@ -981,19 +970,6 @@ document.querySelectorAll('[data-reason]').forEach((chip) => {
   });
 });
 
-els.pestForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const note = els.pestNote.value.trim();
-  if (!note) return;
-  const plot = activePlot();
-  const label = els.pestType.options[els.pestType.selectedIndex].text;
-  plot.farmerReports.unshift({ pestType: els.pestType.value, label, note });
-  addLog('Petani', 'Lapor hama di ' + plot.name + ': ' + label.toLowerCase() + ' (' + note + ').');
-  els.pestNote.value = '';
-  toast('Laporan terkirim ke kelompok');
-  render();
-});
-
 // Panduan awal: tampil sekali
 try {
   if (localStorage.getItem('tj_guide_done') === '1') els.guide.hidden = true;
@@ -1009,7 +985,12 @@ $('btn-guide-close').addEventListener('click', () => {
   }
 });
 
-// Pilihan & kustomisasi per petak di halaman biaya
+els.btnLegend.addEventListener('click', () => {
+  const nextHidden = !els.sensorLegend.hidden;
+  els.sensorLegend.hidden = nextHidden;
+  els.btnLegend.setAttribute('aria-pressed', String(!nextHidden));
+});
+
 function loadPresetSpecs(presetKey) {
   stopTimer();
   const specs = (PRESET_SPECS[presetKey] || PRESET_SPECS.mixed).map((s) => ({ ...s }));

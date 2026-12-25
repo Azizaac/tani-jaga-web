@@ -1,40 +1,74 @@
-// Decision engine khusus Padi Sawah (1 Pipa Induk -> 5 Petak, Tier Medium Tenaga Surya).
+// Decision engine khusus Padi Sawah — Siklus Penuh 5 Fase Nyata (0–115 HST, Safe AWD IRRI / Balitbangtan).
 // Dipakai bersama oleh UI browser dan uji otomatis Node (test.js).
 (function (root) {
   'use strict';
 
   const PADDY_STAGES = {
+    awaltanam: {
+      id: 'awaltanam',
+      hstRange: '0–14 HST',
+      label: 'Awal Tanam / Pemulihan Bibit (0–14 HST)',
+      shortLabel: 'Awal Tanam',
+      awdThresholdCm: 0, // 2 minggu pertama jaga lembap/genang dangkal, belum AWD -15 cm
+      targetLevelCm: 3,
+      minMoisturePct: 75,
+      drainWarningCm: 6, // Bibit muda jangan terendam terlalu dalam
+      flowRateLpm: 28,
+      litersPerCm: 45,
+      priorityWeight: 2,
+      holdForHarvest: false,
+      usesSafeAwd: false,
+    },
     vegetatif: {
       id: 'vegetatif',
-      label: 'Vegetatif (Anakan Aktif)',
-      shortLabel: 'Vegetatif',
-      awdThresholdCm: -15,
+      hstRange: '15–50 HST',
+      label: 'Vegetatif / Anakan Aktif (15–50 HST)',
+      shortLabel: 'Vegetatif (AWD)',
+      awdThresholdCm: -15, // Safe AWD tanah liat/lempung (-10 cm untuk tanah berpasir)
+      sandyThresholdCm: -10,
       targetLevelCm: 4,
       minMoisturePct: 55,
       drainWarningCm: 8,
       flowRateLpm: 28,
       litersPerCm: 45,
-      priorityWeight: 2, // Prioritas di bawah fase generatif
-      pestVulnerable: false,
+      priorityWeight: 3,
       holdForHarvest: false,
+      usesSafeAwd: true,
+    },
+    pembungaan: {
+      id: 'pembungaan',
+      hstRange: '51–75 HST',
+      label: 'Bunting & Berbunga (51–75 HST)',
+      shortLabel: 'Berbunga (Kritis)',
+      awdThresholdCm: 1, // IRRI: wajib tergenang tipis selama pembungaan agar gabah tidak hampa
+      targetLevelCm: 4,
+      minMoisturePct: 78,
+      drainWarningCm: 8,
+      flowRateLpm: 28,
+      litersPerCm: 45,
+      priorityWeight: 1, // Prioritas antrean tertinggi!
+      holdForHarvest: false,
+      usesSafeAwd: false,
     },
     generatif: {
       id: 'generatif',
-      label: 'Generatif (Pengisian Bulir)',
+      hstRange: '76–95 HST',
+      label: 'Pengisian Bulir & Matang Susu (76–95 HST)',
       shortLabel: 'Pengisian Bulir',
-      awdThresholdCm: 0,
-      targetLevelCm: 4,
+      awdThresholdCm: 0, // Jaga minimal macak-macak (0 cm)
+      targetLevelCm: 3,
       minMoisturePct: 72,
       drainWarningCm: 8,
       flowRateLpm: 28,
       litersPerCm: 45,
-      priorityWeight: 1, // Prioritas tertinggi: kritis air saat pengisian bulir
-      pestVulnerable: true,
+      priorityWeight: 2,
       holdForHarvest: false,
+      usesSafeAwd: false,
     },
     prapanen: {
       id: 'prapanen',
-      label: 'Pra-Panen (Pengeringan Lahan)',
+      hstRange: '96–115 HST',
+      label: 'Pra-Panen / Pengeringan (96–115 HST)',
       shortLabel: 'Pra-Panen',
       awdThresholdCm: -20,
       targetLevelCm: -10,
@@ -42,11 +76,18 @@
       drainWarningCm: 2,
       flowRateLpm: 28,
       litersPerCm: 45,
-      priorityWeight: 3,
-      pestVulnerable: true,
+      priorityWeight: 4,
       holdForHarvest: true,
+      usesSafeAwd: false,
     },
   };
+
+  function getEffectiveThresholdCm(stage, soilType) {
+    if (stage.usesSafeAwd && soilType === 'berpasir' && typeof stage.sandyThresholdCm === 'number') {
+      return stage.sandyThresholdCm;
+    }
+    return stage.awdThresholdCm;
+  }
 
   function formatCm(val) {
     if (val > 0) return '+' + val + ' cm';
@@ -55,6 +96,8 @@
 
   function evaluateIrrigation(plot, weather) {
     const stage = PADDY_STAGES[plot.stageId] || PADDY_STAGES.vegetatif;
+    const soilType = plot.soilType === 'berpasir' ? 'berpasir' : 'lempung';
+    const thresholdCm = getEffectiveThresholdCm(stage, soilType);
     const reasons = [];
 
     // 1. Anomali pompa mati / saringan 2" tersumbat saat katup terbuka
@@ -66,6 +109,7 @@
         estimatedLiters: 0,
         confidence: 95,
         severity: 'danger',
+        thresholdCm,
         reasons: [
           'Flow sensor kuningan YF-B10 di pangkal pipa induk terbaca ' + plot.flowRateLpm + ' L/menit saat katup terbuka.',
           'Kemungkinan pompa saluran induk mati, sumber air kering, atau screen filter 2" tersumbat lumut.',
@@ -83,6 +127,7 @@
         estimatedLiters: 0,
         confidence: 92,
         severity: 'danger',
+        thresholdCm,
         reasons: [
           'Flow sensor YF-B10 pipa induk mencatat ' + plot.flowRateLpm + ' L/menit padahal seluruh katup berstatus tertutup.',
           'Agen AI menahan giliran irigasi otomatis untuk mencegah pemborosan air dan BBM pompa.',
@@ -100,14 +145,15 @@
         estimatedLiters: 0,
         confidence: 89,
         severity: 'warning',
+        thresholdCm,
         reasons: [
           'Nilai sensor (kelembapan ' + plot.soilMoisture + '%, muka air sawah ' + formatCm(plot.paddyWaterCm) + ') keluar dari rentang normal.',
-          'Verifikasi probe DFRobot dan tabung A02YYUW secara fisik sebelum menyetujui irigasi.',
+          'Verifikasi probe tanah dan tabung A02YYUW secara fisik sebelum menyetujui irigasi.',
         ],
       };
     }
 
-    // 4. Fase pra-panen: tahan irigasi
+    // 4. Fase pra-panen: tahan irigasi (10–14 hari sebelum panen)
     if (stage.holdForHarvest) {
       if (plot.paddyWaterCm > stage.drainWarningCm) {
         return {
@@ -117,9 +163,10 @@
           estimatedLiters: 0,
           confidence: 93,
           severity: 'warning',
+          thresholdCm,
           reasons: [
             'Petak berada di fase ' + stage.label + ', tetapi sawah masih tergenang ' + formatCm(plot.paddyWaterCm) + '.',
-            'Keringkan sawah 10–14 hari sebelum panen agar bulir masak serempak dan tidak rebah.',
+            'Keringkan sawah 10–14 hari sebelum panen agar bulir masak serempak dan tidak mudah rebah.',
           ],
         };
       }
@@ -130,14 +177,15 @@
         estimatedLiters: 0,
         confidence: 94,
         severity: 'ok',
+        thresholdCm,
         reasons: [
           'Meski muka air sawah ' + formatCm(plot.paddyWaterCm) + ' dan kelembapan ' + plot.soilMoisture + '%, fase ' + stage.label + ' tidak memerlukan genangan baru.',
-          'Agen AI menyesuaikan keputusan dengan fase tanam padi, bukan sekadar ambang kering statis.',
+          'Agen AI menyesuaikan keputusan dengan kalender tanam padi (96–115 HST), bukan ambang kering statis.',
         ],
       };
     }
 
-    // 5. Genangan sawah berlebih
+    // 5. Genangan sawah berlebih (penting terutama saat bibit muda 0–14 HST)
     if (plot.paddyWaterCm >= stage.drainWarningCm) {
       return {
         action: 'DRAIN_WARNING',
@@ -146,23 +194,34 @@
         estimatedLiters: 0,
         confidence: 92,
         severity: 'warning',
+        thresholdCm,
         reasons: [
-          'Sensor A02YYUW pada tabung AWD mencatat genangan ' + formatCm(plot.paddyWaterCm) + ' (batas ideal +' + stage.targetLevelCm + ' cm).',
-          'Tidak perlu pengairan. Buka pematang buang bila hujan susulan turun.',
+          'Sensor tabung air mencatat genangan ' + formatCm(plot.paddyWaterCm) + ' (batas aman fase ' + stage.shortLabel + ' maksimal +' + (stage.drainWarningCm - 1) + ' cm).',
+          stage.id === 'awaltanam'
+            ? 'Bibit muda 0–14 HST rawan tenggelam bila genangan terlalu dalam. Buka saluran pembuangan.'
+            : 'Tidak perlu pengairan. Buka pematang buang bila hujan susulan turun.',
         ],
       };
     }
 
-    const needsWaterByLevel = plot.paddyWaterCm <= stage.awdThresholdCm;
-    const needsWaterByMoisture = plot.soilMoisture < stage.minMoisturePct && plot.paddyWaterCm <= 0;
+    const needsWaterByLevel = plot.paddyWaterCm <= thresholdCm;
+    const needsWaterByMoisture = plot.soilMoisture < stage.minMoisturePct && plot.paddyWaterCm <= Math.max(0, thresholdCm);
 
     // 6. Muka air sawah masih aman sesuai fase
     if (!needsWaterByLevel && !needsWaterByMoisture) {
       reasons.push(
-        'Muka air sawah ' + formatCm(plot.paddyWaterCm) + ' masih di atas batas aman fase ' + stage.shortLabel + ' (' + formatCm(stage.awdThresholdCm) + ').'
+        'Muka air sawah ' + formatCm(plot.paddyWaterCm) + ' masih di atas batas aman fase ' + stage.label + ' (' + formatCm(thresholdCm) + ').'
       );
-      if (stage.id === 'vegetatif' && plot.paddyWaterCm < 0) {
-        reasons.push('Metode AWD (Basah-Kering) aktif: membiarkan air surut hingga -15 cm menghemat 25–30% air dan BBM pompa.');
+      if (stage.usesSafeAwd && plot.paddyWaterCm < 0) {
+        reasons.push(
+          'Safe AWD aktif untuk tanah ' +
+            soilType +
+            ': membiarkan air surut hingga ' +
+            formatCm(thresholdCm) +
+            ' menghemat 25–30% air dan merangsang anakan produktif.'
+        );
+      } else if (stage.id === 'awaltanam') {
+        reasons.push('Genangan dangkal (+1 s.d. +3 cm) membantu pemulihan bibit muda dan menekan gulma awal.');
       } else {
         reasons.push('Kelembapan tanah ' + plot.soilMoisture + '% mendukung pertumbuhan optimal.');
       }
@@ -173,12 +232,18 @@
         estimatedLiters: 0,
         confidence: 91,
         severity: 'ok',
+        thresholdCm,
         reasons,
       };
     }
 
-    // 7. Prakiraan hujan lebat -> tunda irigasi
-    if (weather.rainChancePct >= 75 && weather.rainMm >= 15 && plot.paddyWaterCm > stage.awdThresholdCm - 4) {
+    // 7. Prakiraan hujan lebat -> tunda irigasi (kecuali pembungaan sudah kering di bawah 0 cm!)
+    if (
+      weather.rainChancePct >= 75 &&
+      weather.rainMm >= 15 &&
+      plot.paddyWaterCm > thresholdCm - 4 &&
+      !(stage.id === 'pembungaan' && plot.paddyWaterCm < 0)
+    ) {
       return {
         action: 'DELAY_RAIN',
         title: 'Tunda pengairan — prakiraan hujan lebat tinggi',
@@ -186,14 +251,15 @@
         estimatedLiters: 0,
         confidence: 83,
         severity: 'warning',
+        thresholdCm,
         reasons: [
-          'Muka air sawah mencapai ' + formatCm(plot.paddyWaterCm) + ', namun API cuaca memprediksi hujan ' + weather.rainChancePct + '% (' + weather.rainMm + ' mm) dalam 12 jam.',
-          'Menunda buka katup menghemat air dan energi pompa; petani tetap dapat menyetujui pengairan singkat bila hujan batal.',
+          'Muka air sawah ' + formatCm(plot.paddyWaterCm) + ', namun API cuaca memprediksi hujan ' + weather.rainChancePct + '% (' + weather.rainMm + ' mm) dalam 12 jam.',
+          'Menunda buka katup menghemat air dan energi pompa; petani tetap bisa mengairi bila hujan batal.',
         ],
       };
     }
 
-    // 8. Rekomendasikan buka katup cabang 1" hingga target tercapai
+    // 8. Rekomendasikan buka katup cabang hingga target genangan tercapai
     let deltaCm = Math.max(2, stage.targetLevelCm - plot.paddyWaterCm);
     if (weather.rainChancePct >= 50 && weather.rainMm >= 6) {
       deltaCm = Math.max(2, Math.round(deltaCm * 0.65));
@@ -205,10 +271,34 @@
     const confidence = weather.rainChancePct >= 50 ? 82 : 93;
 
     reasons.unshift(
-      'Muka air sawah ' + formatCm(plot.paddyWaterCm) + ' (kelembapan ' + plot.soilMoisture + '%) menyentuh batas irigasi fase ' + stage.shortLabel + ' (' + formatCm(stage.awdThresholdCm) + ').'
+      needsWaterByLevel
+        ? 'Muka air sawah ' +
+            formatCm(plot.paddyWaterCm) +
+            ' (kelembapan ' +
+            plot.soilMoisture +
+            '%) menyentuh batas fase ' +
+            stage.label +
+            ' (' +
+            formatCm(thresholdCm) +
+            (stage.usesSafeAwd ? ', tanah ' + soilType : '') +
+            ').'
+        : 'Kelembapan tanah ' +
+            plot.soilMoisture +
+            '% turun di bawah batas minimal ' +
+            stage.minMoisturePct +
+            '% untuk fase ' +
+            stage.label +
+            ' (muka air ' +
+            formatCm(plot.paddyWaterCm) +
+            ').'
     );
+    if (stage.id === 'pembungaan') {
+      reasons.push('Fase bunting & berbunga (51–75 HST) adalah fase paling kritis air; sawah dijaga tergenang tipis agar gabah tidak hampa.');
+    } else if (stage.id === 'awaltanam') {
+      reasons.push('Pada 0–14 HST belum memakai AWD -15 cm agar akar bibit cepat pulih dan gulma tertekan.');
+    }
     reasons.push(
-      'Membuka katup pipa 1" selama ' + recommendedMinutes + ' menit (estimasi ' + estimatedLiters + ' liter) menaikkan muka air sawah menuju target ' + formatCm(stage.targetLevelCm) + '.'
+      'Membuka katup pipa ' + recommendedMinutes + ' menit (estimasi ' + estimatedLiters + ' liter) menaikkan muka air menuju target ' + formatCm(stage.targetLevelCm) + '.'
     );
 
     return {
@@ -218,16 +308,16 @@
       estimatedLiters,
       confidence,
       severity: 'action',
+      thresholdCm,
       reasons,
     };
   }
 
-  // Koordinasi giliran air lintas 5 sawah pada 1 jalur pipa induk 2"
   function buildClusterQueue(plotsList, weather) {
     const entries = plotsList.map((plot) => {
       const stage = PADDY_STAGES[plot.stageId] || PADDY_STAGES.vegetatif;
       const evalRes = evaluateIrrigation(plot, weather);
-      const deficitBelowThreshold = stage.awdThresholdCm - plot.paddyWaterCm;
+      const deficitBelowThreshold = evalRes.thresholdCm - plot.paddyWaterCm;
       return {
         plotId: plot.id,
         plotName: plot.name,
@@ -252,99 +342,7 @@
     return { entries, needsQueue };
   }
 
-  function evaluatePestRisk(plot, pestSignals, farmerReports) {
-    const stage = PADDY_STAGES[plot.stageId] || PADDY_STAGES.vegetatif;
-
-    if (pestSignals.pirTriggered && !pestSignals.acousticTriggered && pestSignals.windKmh >= 18 && farmerReports.length === 0) {
-      return {
-        level: 'AMAN',
-        severity: 'ok',
-        suspectedPest: 'Tidak ada (pemicu angin disaring)',
-        confidence: 80,
-        summary: 'PIR AM312 terpicu saat angin ' + pestSignals.windKmh + ' km/jam tanpa pola suara hama. Disaring otomatis sebagai pemicu palsu.',
-        recommendations: [
-          'Tidak perlu tindakan lapangan.',
-          'Pastikan tutup pelindung (shroud) PIR mengarah ke dasar pematang, bukan ke daun padi tinggi.',
-        ],
-      };
-    }
-
-    const latestReport = farmerReports[0];
-
-    if (pestSignals.timeOfDay === 'malam' && pestSignals.pirTriggered && pestSignals.acousticTriggered) {
-      const confidence = Math.min(95, 76 + (stage.pestVulnerable ? 11 : 0) + (latestReport && latestReport.pestType === 'tikus' ? 8 : 0));
-      return {
-        level: 'WASPADA TINGGI',
-        severity: 'danger',
-        suspectedPest: 'Indikasi tikus sawah di pematang',
-        confidence,
-        summary: 'PIR AM312 dan mikrofon INMP441 mendeteksi pergerakan berulang malam hari di titik rawan ' + plot.name + ' (fase ' + stage.shortLabel + ').',
-        recommendations: [
-          'Periksa lubang aktif dan jalur lintasan tikus di sepanjang pematang pagi ini.',
-          'Pasang perangkap bubu atau pagar plastik TBS (Trap Barrier System) di titik masuk pematang.',
-          'Kirim peringatan dini anonim ke 4 sawah tetangga di jalur pipa ini untuk koordinasi gropyokan.',
-        ],
-      };
-    }
-
-    if (pestSignals.timeOfDay === 'siang' && pestSignals.acousticTriggered) {
-      const confidence = Math.min(94, 73 + (stage.pestVulnerable ? 13 : 0) + (pestSignals.pirTriggered ? 6 : 0));
-      return {
-        level: stage.pestVulnerable ? 'WASPADA TINGGI' : 'WASPADA',
-        severity: stage.pestVulnerable ? 'danger' : 'warning',
-        suspectedPest: 'Indikasi kawanan burung pipit/emprit',
-        confidence,
-        summary: 'Mikrofon INMP441 menangkap lonjakan kicauan kawanan burung pada fase ' + stage.shortLabel + ' di ' + plot.name + '.',
-        recommendations: [
-          'Lakukan pengecekan visual pada jam aktif makan burung (06.00–09.00 dan 15.30–17.30).',
-          'Pasang jaring pengaman atau tali reflektor di petak yang sedang mengisi bulir.',
-          'Konfirmasi foto/laporan di app agar ambang deteksi suara lokal makin akurat.',
-        ],
-      };
-    }
-
-    if (latestReport) {
-      const mapAdvice = {
-        tikus: [
-          'Bersihkan gulma di pematang yang menjadi sarang tikus.',
-          'Pasang perangkap bubu pada jalur lintasan yang dilaporkan petani.',
-          'Sebarkan peringatan dini anonim ke 5 sawah dalam klaster Gapoktan ini.',
-        ],
-        burung: [
-          'Pasang jaring tipis atau pita reflektor cahaya pada petak rentan.',
-          'Atur jadwal penjagaan bergilir kelompok tani pada jam pagi dan sore.',
-        ],
-        wereng: [
-          'Amati pangkal batang padi pada beberapa rumpun untuk cek populasi wereng cokelat.',
-          'Lapor ke penyuluh pertanian (PPL) dan gunakan perangkap lampu sebelum pengendalian terpadu.',
-        ],
-      };
-      return {
-        level: 'WASPADA',
-        severity: 'warning',
-        suspectedPest: 'Laporan petani: ' + latestReport.label,
-        confidence: 86,
-        summary: 'Berdasarkan laporan lapangan ("' + latestReport.note + '") pada fase ' + stage.shortLabel + '.',
-        recommendations: mapAdvice[latestReport.pestType] || mapAdvice.wereng,
-      };
-    }
-
-    return {
-      level: 'AMAN',
-      severity: 'ok',
-      suspectedPest: 'Aktivitas hama rendah',
-      confidence: 87,
-      summary: 'PIR AM312 dan mikrofon INMP441 IP65 normal. Belum ada laporan serangan di klaster 5 sawah ini.',
-      recommendations: [
-        stage.pestVulnerable
-          ? 'Petak sedang di fase rentan (' + stage.shortLabel + '). Lakukan patroli pematang pagi dan sore.'
-          : 'Lanjutkan pemantauan rutin mingguan; kesiagaan hama meningkat saat masuk fase Pengisian Bulir.',
-        'Gunakan form lapor cepat di bawah bila melihat jejak tikus, burung, atau wereng.',
-      ],
-    };
-  }
-
-  const api = { PADDY_STAGES, formatCm, evaluateIrrigation, buildClusterQueue, evaluatePestRisk };
+  const api = { PADDY_STAGES, getEffectiveThresholdCm, formatCm, evaluateIrrigation, buildClusterQueue };
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;

@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#1d6b3a">
-  <meta name="description" content="TaniJaga: irigasi pintar pipa sawah padi tenaga surya, pemantauan hama, dan kalkulator biaya kelompok tani.">
+  <meta name="description" content="TaniJaga: irigasi pintar pipa sawah padi tenaga surya Safe AWD dan kalkulator biaya kelompok tani.">
   <title>TaniJaga — Pantau Sawah &amp; Hitung Biaya</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.min.js" } }
@@ -46,9 +46,6 @@
         <button type="button" class="demo-item" data-sim="flood"><strong>Air terlalu banyak</strong><span>Genangan naik 9 cm di atas tanah.</span></button>
         <button type="button" class="demo-item" data-sim="leak"><strong>Pipa bocor</strong><span>Air mengalir padahal keran tertutup.</span></button>
         <button type="button" class="demo-item" data-sim="pump"><strong>Pompa mati</strong><span>Keran terbuka tapi air tidak keluar.</span></button>
-        <button type="button" class="demo-item" data-sim="rat"><strong>Tikus datang malam</strong><span>Sensor gerak dan suara aktif di pematang.</span></button>
-        <button type="button" class="demo-item" data-sim="bird"><strong>Burung datang</strong><span>Suara kawanan burung pipit siang hari.</span></button>
-        <button type="button" class="demo-item" data-sim="wind"><strong>Angin kencang</strong><span>Sensor terpicu angin, bukan hama. AI harus menyaring.</span></button>
       </div>
       <details class="demo-manual">
         <summary>Atur angka sendiri</summary>
@@ -66,11 +63,20 @@
             <input id="slider-rain" type="range" min="0" max="100" step="5" value="20">
           </label>
           <label class="slider" for="select-stage">
-            <span class="slider-head"><span>Umur padi</span></span>
+            <span class="slider-head"><span>Umur padi (siklus penuh)</span></span>
             <select id="select-stage">
-              <option value="vegetatif">Tumbuh anakan</option>
-              <option value="generatif">Pengisian bulir</option>
-              <option value="prapanen">Jelang panen</option>
+              <option value="awaltanam">Awal tanam / bibit (0–14 HST · jaga +3 cm)</option>
+              <option value="vegetatif">Vegetatif / anakan (15–50 HST · AWD -15 cm)</option>
+              <option value="pembungaan">Bunting &amp; berbunga (51–75 HST · wajib genang)</option>
+              <option value="generatif">Pengisian bulir (76–95 HST · macak-macak 0 cm)</option>
+              <option value="prapanen">Pra-panen (96–115 HST · keringkan)</option>
+            </select>
+          </label>
+          <label class="slider" for="select-soil">
+            <span class="slider-head"><span>Jenis tanah sawah</span></span>
+            <select id="select-soil">
+              <option value="lempung">Lempung / liat (AWD -15 cm)</option>
+              <option value="berpasir">Agak berpasir (AWD -10 cm)</option>
             </select>
           </label>
         </div>
@@ -86,7 +92,14 @@
           <div class="cam-group" role="group" aria-label="Sudut pandang">
             <button type="button" class="cam-btn" data-cam="overview">Lihat semua</button>
             <button type="button" class="cam-btn" data-cam="focus">Dekati sawah</button>
-            <button type="button" class="cam-btn" data-cam="awd">Lihat tabung air</button>
+            <button type="button" class="cam-btn" data-cam="awd">Tabung air</button>
+            <button type="button" class="cam-btn" id="btn-legend" aria-pressed="true">Daftar sensor</button>
+          </div>
+          <div class="sensor-legend" id="sensor-legend" aria-label="Keterangan warna sensor di gambar 3D">
+            <span><i class="lg-dot" style="background:#10b981;"></i>Sensor tanah</span>
+            <span><i class="lg-dot" style="background:#0ea5e9;"></i>Tabung air</span>
+            <span><i class="lg-dot" style="background:#c89b3c;"></i>Katup &amp; aliran</span>
+            <span><i class="lg-dot" style="background:#153459;"></i>Panel surya &amp; LoRa</span>
           </div>
           <p class="stage-hint">Geser untuk memutar · Klik petak untuk memilih</p>
         </section>
@@ -166,34 +179,6 @@
           <p class="more-lead" id="why-conf">AI yakin 93%. Keputusan akhir tetap di tangan petani.</p>
           <ul class="list" id="why-list"></ul>
         </details>
-
-        <section class="pest">
-          <header class="pest-head">
-            <h2>Hama</h2>
-            <span class="status" id="pest-status"><span class="dot" aria-hidden="true"></span><span id="pest-status-text">Aman</span></span>
-          </header>
-          <p class="pest-title" id="pest-title">Aktivitas hama rendah</p>
-          <p class="pest-tip" id="pest-tip"></p>
-          <details class="more">
-            <summary>Semua saran hama</summary>
-            <p class="more-lead" id="pest-summary"></p>
-            <ul class="list" id="pest-list"></ul>
-          </details>
-          <details class="more">
-            <summary>Laporkan hama yang kamu lihat</summary>
-            <form class="report" id="pest-form">
-              <label for="pest-type">Apa yang kamu lihat?</label>
-              <select id="pest-type">
-                <option value="tikus">Lubang atau jejak tikus</option>
-                <option value="burung">Kawanan burung pipit</option>
-                <option value="wereng">Wereng di pangkal batang</option>
-              </select>
-              <label for="pest-note">Di bagian mana?</label>
-              <input id="pest-note" type="text" placeholder="Contoh: pematang sisi utara" required>
-              <button type="submit" class="btn btn-outline btn-block">Kirim laporan</button>
-            </form>
-          </details>
-        </section>
 
         <details class="more">
           <summary>Riwayat</summary>
@@ -280,7 +265,7 @@
               <label class="choice">
                 <input type="radio" name="tier" value="pro">
                 <span class="choice-title">Tahan lama</span>
-                <span class="choice-desc">Kelas industri, plus kamera hama malam. Umur 3–5 tahun.</span>
+                <span class="choice-desc">Sensor industri RS485 tahan rendam lumpur. Umur alat 3–5 tahun.</span>
                 <span class="choice-price" id="hint-pro"></span>
               </label>
             </div>
@@ -313,7 +298,7 @@
             <div class="table-scroll">
               <table class="bom" id="bom-table"></table>
             </div>
-            <h3 class="fin-subtitle">Ringkasan Keuangan 3 Tahun (untuk Tim Finance)</h3>
+            <h2 class="fin-subtitle">Ringkasan Keuangan 3 Tahun (untuk Tim Finance)</h2>
             <div class="fin-grid" id="fin-grid"></div>
             <div class="tier-notes" id="tier-notes"></div>
             <p class="more-lead" id="biz-note"></p>
