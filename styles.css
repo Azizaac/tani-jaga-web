@@ -1781,3 +1781,88 @@ p {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Mode tampilan Harga Jual vs Harga Modal (Finance) + penjelasan alat 1 per 1 */
+.price-mode-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.price-mode-label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin-right: 4px;
+}
+
+.price-mode-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.price-mode-opt:has(input:checked) {
+  background: var(--green);
+  border-color: var(--green);
+  color: #ffffff;
+}
+
+.price-mode-opt input {
+  accent-color: #ffffff;
+  margin: 0;
+}
+
+.result-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.result-head h2 {
+  margin: 0;
+}
+
+.price-mode-pill {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.price-mode-pill--cost {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.bom-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.bom-desc {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--muted);
+  margin-top: 2px;
+}

@@ -307,6 +307,18 @@
           <h1 class="plan-title">Hitung biaya pemasangan</h1>
           <p class="plan-lead">Jawab 2 pertanyaan untuk estimasi biaya perangkat Padi Sawah Safe AWD tenaga surya dan langganan agen AI.</p>
 
+          <div class="price-mode-bar" role="radiogroup" aria-label="Pilih tampilan harga modal atau harga jual">
+            <span class="price-mode-label">Mode tampilan harga:</span>
+            <label class="price-mode-opt">
+              <input type="radio" name="priceMode" value="sell" checked>
+              <span>Harga Jual Customer (+40%)</span>
+            </label>
+            <label class="price-mode-opt">
+              <input type="radio" name="priceMode" value="cost">
+              <span>Harga Modal Kita (HPP / Finance)</span>
+            </label>
+          </div>
+
           <fieldset class="q">
             <legend><span class="q-num">1</span>Sawah siapa yang mau dipasang?</legend>
             <div class="choices">
@@ -374,9 +386,9 @@
           </fieldset>
 
           <details class="more more-card" open>
-            <summary>Rincian lengkap alat &amp; hitungan finance</summary>
+            <summary id="bom-summary-title">Rincian lengkap alat 1 per 1 &amp; hitungan finance</summary>
             <div class="fin-head">
-              <p class="more-lead" style="margin:0;">Daftar satuan tiap komponen dan proyeksi 3 tahun siap disalin ke Excel Model Keuangan.</p>
+              <p class="more-lead" id="bom-mode-lead" style="margin:0;">Daftar satuan tiap komponen dan proyeksi 3 tahun siap disalin ke Excel Model Keuangan.</p>
               <button type="button" class="btn btn-outline" id="btn-copy-excel">Salin tabel ke Excel</button>
             </div>
             <div class="table-scroll">
@@ -411,11 +423,14 @@
         </div>
 
         <aside class="result" aria-live="polite">
-          <h2>Perkiraan biaya</h2>
+          <div class="result-head">
+            <span class="price-mode-pill" id="r-mode-pill">HARGA JUAL CUSTOMER (+40%)</span>
+            <h2 id="r-title">Perkiraan harga jual</h2>
+          </div>
           <p class="result-sum" id="r-sum"></p>
           <div class="r-big">
-            <div class="r-row"><span>Beli alat &amp; pasang (sekali)</span><strong id="r-upfront"></strong></div>
-            <div class="r-row"><span>Langganan AI tiap tahun</span><strong id="r-monthly"></strong></div>
+            <div class="r-row"><span id="r-upfront-label">Beli alat &amp; pasang (sekali)</span><strong id="r-upfront"></strong></div>
+            <div class="r-row"><span id="r-monthly-label">Langganan AI tiap tahun</span><strong id="r-monthly"></strong></div>
             <p class="r-sub" id="r-perplot"></p>
           </div>
           <div class="split-box" id="r-split-box">
@@ -423,7 +438,7 @@
             <div class="share-list" id="r-share-list"></div>
           </div>
           <div class="r-row r-minor"><span id="r-pipe-label">Pipa PVC (sekali, milik sendiri)</span><span id="r-pipe"></span></div>
-          <div class="r-row r-minor"><span>Total 3 tahun (alat + layanan)</span><span id="r-3y"></span></div>
+          <div class="r-row r-minor"><span id="r-3y-label">Total 3 tahun (alat + layanan)</span><span id="r-3y"></span></div>
           <h3>Sudah termasuk</h3>
           <ul class="list" id="r-included"></ul>
           <p class="r-compare" id="r-compare"></p>

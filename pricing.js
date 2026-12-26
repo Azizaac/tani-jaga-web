@@ -154,11 +154,61 @@
     const mcuPrice = scale.hasGateway ? 195000 : 95000;
 
     const iotNodeItems = [
-      { group: 'A. Perangkat IoT & Sensor Lapangan', name: mcuName + ' (1 node per 0,5 ha)', qty: totalNodes, unit: 'unit', unitPrice: mcuPrice, subtotal: mcuPrice * totalNodes },
-      { group: 'A. Perangkat IoT & Sensor Lapangan', name: 'Sensor tanah: ' + tier.soilSensor.name + ' (1 per 0,25 ha)', qty: totalSoilProbes, unit: 'unit', unitPrice: tier.soilSensor.price, subtotal: tier.soilSensor.price * totalSoilProbes },
-      { group: 'A. Perangkat IoT & Sensor Lapangan', name: 'Sensor tinggi air AWD: ' + tier.waterSensor.name + ' (1 per 0,5 ha)', qty: totalWaterTubes, unit: 'unit', unitPrice: tier.waterSensor.price, subtotal: tier.waterSensor.price * totalWaterTubes },
-      { group: 'A. Perangkat IoT & Sensor Lapangan', name: 'Katup otomatis: ' + tier.valveUnit.name + ' (1 per 0,5 ha)', qty: totalValves, unit: 'unit', unitPrice: tier.valveUnit.price, subtotal: tier.valveUnit.price * totalValves },
-      { group: 'A. Perangkat IoT & Sensor Lapangan', name: 'Daya & box: ' + tier.powerBox.name, qty: totalNodes, unit: 'paket', unitPrice: tier.powerBox.price, subtotal: tier.powerBox.price * totalNodes },
+      {
+        group: 'A. Perangkat IoT & Sensor Lapangan',
+        name: mcuName + ' (1 node per 0,5 ha)',
+        desc: scale.hasGateway
+          ? 'Otak kecil di tiap sawah yang membaca semua sensor, menggerakkan katup, dan kirim data jarak jauh via radio LoRa ke Gateway.'
+          : 'Otak kontroler utama di sawah yang membaca sensor, menjalankan aturan Safe AWD lokal, dan menggerakkan katup pipa.',
+        qty: totalNodes,
+        unit: 'unit',
+        unitPrice: mcuPrice,
+        subtotal: mcuPrice * totalNodes,
+        markupEligible: true,
+      },
+      {
+        group: 'A. Perangkat IoT & Sensor Lapangan',
+        name: 'Sensor tanah: ' + tier.soilSensor.name + ' (1 per 0,25 ha)',
+        desc:
+          tier.id === 'pro'
+            ? 'Probe stainless IP68 tahan rendam lumpur untuk mengukur kelembapan & suhu tanah padi dengan kabel RS485 anti-gangguan.'
+            : 'Probe kapasitif anti-karat yang ditanam di tanah sawah untuk membaca kadar kelembapan tanah secara real-time.',
+        qty: totalSoilProbes,
+        unit: 'unit',
+        unitPrice: tier.soilSensor.price,
+        subtotal: tier.soilSensor.price * totalSoilProbes,
+        markupEligible: true,
+      },
+      {
+        group: 'A. Perangkat IoT & Sensor Lapangan',
+        name: 'Sensor tinggi air AWD: ' + tier.waterSensor.name + ' (1 per 0,5 ha)',
+        desc: 'Sensor ultrasonik tahan air (IP67) di atas pipa pantau AWD untuk mengukur tinggi genangan & kedalaman air (-15 cm s.d. +5 cm) tanpa menyentuh lumpur.',
+        qty: totalWaterTubes,
+        unit: 'unit',
+        unitPrice: tier.waterSensor.price,
+        subtotal: tier.waterSensor.price * totalWaterTubes,
+        markupEligible: true,
+      },
+      {
+        group: 'A. Perangkat IoT & Sensor Lapangan',
+        name: 'Katup otomatis: ' + tier.valveUnit.name + ' (1 per 0,5 ha)',
+        desc: 'Katup bola kuningan bermotor 12V untuk membuka atau menutup aliran air masuk ke petak sawah setelah disetujui petani di HP.',
+        qty: totalValves,
+        unit: 'unit',
+        unitPrice: tier.valveUnit.price,
+        subtotal: tier.valveUnit.price * totalValves,
+        markupEligible: true,
+      },
+      {
+        group: 'A. Perangkat IoT & Sensor Lapangan',
+        name: 'Daya & box: ' + tier.powerBox.name,
+        desc: 'Panel surya 10Wp + baterai LiFePO4 tahan 3–4 hari mendung + boks kedap hujan IP65 + tiang agar alat hidup mandiri tanpa listrik PLN.',
+        qty: totalNodes,
+        unit: 'paket',
+        unitPrice: tier.powerBox.price,
+        subtotal: tier.powerBox.price * totalNodes,
+        markupEligible: true,
+      },
     ];
     const nodesTotalCogs = iotNodeItems.reduce((sum, i) => sum + i.subtotal, 0);
     const nodeUnitCogs = Math.round(nodesTotalCogs / plots);
@@ -169,18 +219,24 @@
         name: scale.hasGateway
           ? 'Gateway 4G LTE A7670C + LoRa + Solar 20Wp + LiFePO4 12Ah + Box IP65'
           : 'Modul 4G LTE A7670C Mandiri + Upgrade Solar 20Wp & LiFePO4 12Ah',
+        desc: scale.hasGateway
+          ? 'Pusat penghubung internet 4G bersama untuk 1 klaster: menerima data LoRa dari semua petak dan meneruskan perintah petani dari aplikasi.'
+          : 'Modem internet 4G LTE mandiri dengan panel surya 20Wp & baterai besar agar sawah 1 petak langsung terhubung ke aplikasi HP.',
         qty: 1,
         unit: 'unit',
         unitPrice: scale.hasGateway ? scale.gatewayCost : scale.direct4GCost,
         subtotal: scale.hasGateway ? scale.gatewayCost : scale.direct4GCost,
+        markupEligible: true,
       },
       {
         group: 'B. Perangkat Bersama (1 Jalur Pipa)',
         name: 'Pengukur aliran pangkal pipa: ' + tier.flowSensor.name,
+        desc: 'Sensor debit air kuningan di pangkal pipa untuk mencatat total liter air irigasi dan mendeteksi pipa bocor atau pompa macet.',
         qty: 1,
         unit: 'unit',
         unitPrice: tier.flowSensor.price,
         subtotal: tier.flowSensor.price,
+        markupEligible: true,
       },
     ];
 
@@ -191,30 +247,34 @@
     if (isStandalone && totalValves === 1) {
       const pipe1Sticks = Math.ceil(pipeMeters / 4);
       pipeItems = [
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Pipa PVC AW 1" Rucika (' + pipeMeters + ' m, cabang & tabung air)', qty: pipe1Sticks, unit: 'btg (4m)', unitPrice: 55000, subtotal: pipe1Sticks * 55000 },
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Screen Filter Irigasi 1" (saring lumut)', qty: 1, unit: 'unit', unitPrice: 180000, subtotal: 180000 },
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Stop Kran Manual PVC 1" (bypass darurat)', qty: 1, unit: 'unit', unitPrice: 50000, subtotal: 50000 },
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Fitting PVC, Watermur/Union 1", Lem & Seal Tape', qty: 1, unit: 'paket', unitPrice: 570000, subtotal: 570000 },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Pipa PVC AW 1" Rucika (' + pipeMeters + ' m, cabang & tabung air)', desc: 'Pipa aliran air masuk ke petak sawah sekaligus potongan tabung berlubang untuk sensor tinggi air AWD.', qty: pipe1Sticks, unit: 'btg (4m)', unitPrice: 55000, subtotal: pipe1Sticks * 55000, markupEligible: false },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Screen Filter Irigasi 1" (saring lumut)', desc: 'Saringan pangkal pipa untuk menahan lumpur, pasir, dan lumut agar katup otomatis serta sensor debit tidak macet.', qty: 1, unit: 'unit', unitPrice: 180000, subtotal: 180000, markupEligible: false },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Stop Kran Manual PVC 1" (bypass darurat)', desc: 'Keran putar manual pengaman darurat agar petani tetap bisa mengairi sawah kapan saja meski baterai/sinyal padam.', qty: 1, unit: 'unit', unitPrice: 50000, subtotal: 50000, markupEligible: false },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Fitting PVC, Watermur/Union 1", Lem & Seal Tape', desc: 'Sambungan elbow, tee, watermur bongkar-pasang (memudahkan servis katup), lem PVC, dan seal tape anti-bocor.', qty: 1, unit: 'paket', unitPrice: 570000, subtotal: 570000, markupEligible: false },
       ];
     } else {
       const pipe2Sticks = Math.ceil(pipeMeters / 4);
       const pipe1Sticks = totalValves * 2;
       pipeItems = [
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Pipa PVC AW 2" Rucika (pipa induk ' + pipeMeters + ' m sesuai lebar lahan)', qty: pipe2Sticks, unit: 'btg (4m)', unitPrice: 120000, subtotal: pipe2Sticks * 120000 },
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Pipa PVC AW 1" Rucika (cabang katup, bypass & tabung air AWD)', qty: pipe1Sticks, unit: 'btg (4m)', unitPrice: 55000, subtotal: pipe1Sticks * 55000 },
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Screen Filter Irigasi 2" (pangkal pipa induk)', qty: 1, unit: 'unit', unitPrice: 300000, subtotal: 300000 },
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Stop Kran Manual PVC 1" (bypass darurat tiap titik katup)', qty: totalValves, unit: 'unit', unitPrice: 50000, subtotal: totalValves * 50000 },
-        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Fitting PVC, Tee Reducer, Watermur 1", Lem & Seal Tape', qty: totalValves, unit: 'set', unitPrice: 130000, subtotal: totalValves * 130000 },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Pipa PVC AW 2" Rucika (pipa induk ' + pipeMeters + ' m sesuai lebar lahan)', desc: 'Jalur pipa induk utama yang membagi air dari pompa/saluran tersier ke seluruh petak anggota klaster.', qty: pipe2Sticks, unit: 'btg (4m)', unitPrice: 120000, subtotal: pipe2Sticks * 120000, markupEligible: false },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Pipa PVC AW 1" Rucika (cabang katup, bypass & tabung air AWD)', desc: 'Pipa cabang dari pipa induk menuju tiap petak, jalur bypass darurat, dan tabung pantau tinggi air AWD.', qty: pipe1Sticks, unit: 'btg (4m)', unitPrice: 55000, subtotal: pipe1Sticks * 55000, markupEligible: false },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Screen Filter Irigasi 2" (pangkal pipa induk)', desc: 'Saringan besar di pangkal pipa induk untuk menahan lumpur & kotoran agar katup kuningan seluruh petak awet.', qty: 1, unit: 'unit', unitPrice: 300000, subtotal: 300000, markupEligible: false },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Stop Kran Manual PVC 1" (bypass darurat tiap titik katup)', desc: 'Keran putar manual di setiap petak sebagai jalur darurat jika sinyal/alat sedang perawatan.', qty: totalValves, unit: 'unit', unitPrice: 50000, subtotal: totalValves * 50000, markupEligible: false },
+        { group: 'C. Pipa & Mekanikal (Aset Lahan)', name: 'Fitting PVC, Tee Reducer, Watermur 1", Lem & Seal Tape', desc: 'Sambungan tee reducer 2" ke 1", watermur bongkar-pasang per katup, lem PVC, dan seal tape.', qty: totalValves, unit: 'set', unitPrice: 130000, subtotal: totalValves * 130000, markupEligible: false },
       ];
     }
     const pipeCost = pipeItems.reduce((sum, i) => sum + i.subtotal, 0);
 
     const installCost = isStandalone && totalNodes === 1 ? 450000 : totalNodes * 300000;
     const installItems = [
-      { group: 'D. Instalasi & Pelatihan', name: 'Pemasangan pipa/node, kalibrasi sensor & pelatihan petani', qty: totalNodes, unit: 'node', unitPrice: Math.round(installCost / totalNodes), subtotal: installCost },
+      { group: 'D. Instalasi & Pelatihan', name: 'Pemasangan pipa/node, kalibrasi sensor & pelatihan petani', desc: 'Jasa teknisi pasang lapangan, kalibrasi nol permukaan tanah AWD, tes buka-tutup katup, dan pendampingan petani.', qty: totalNodes, unit: 'node', unitPrice: Math.round(installCost / totalNodes), subtotal: installCost, markupEligible: false },
     ];
 
-    const lineItems = [...iotNodeItems, ...iotSharedItems, ...pipeItems, ...installItems];
+    const lineItems = [...iotNodeItems, ...iotSharedItems, ...pipeItems, ...installItems].map((item) => {
+      const sellUnitPrice = item.markupEligible ? Math.round((item.unitPrice * 1.4) / 1000) * 1000 : item.unitPrice;
+      const sellSubtotal = item.markupEligible ? Math.round((item.subtotal * 1.4) / 1000) * 1000 : item.subtotal;
+      return { ...item, sellUnitPrice, sellSubtotal };
+    });
     const totalWithPipeAndInstall = totalIotCogs + pipeCost + installCost;
 
     // --- Skema Penjualan: BELI PUTUS PERANGKAT (+40% di atas eceran, aman 0% diskon) + LANGGANAN AGEN AI TAHUNAN ---
@@ -331,10 +391,10 @@
   function toSpreadsheetTsv(pkg) {
     const lines = [
       ['TaniJaga — Rincian BOM & Pembagian Lahan (' + pkg.scale.name + ' / Tier ' + pkg.tier.shortName + ')'].join('\t'),
-      ['Kategori', 'Komponen', 'Qty', 'Satuan', 'Harga Satuan (Rp)', 'Subtotal (Rp)'].join('\t'),
+      ['Kategori', 'Komponen', 'Fungsi di Sawah', 'Qty', 'Satuan', 'Modal Satuan / HPP (Rp)', 'Subtotal Modal (Rp)', 'Harga Jual Satuan +40% (Rp)', 'Subtotal Jual (Rp)'].join('\t'),
     ];
     pkg.lineItems.forEach((item) => {
-      lines.push([item.group, item.name, item.qty, item.unit, item.unitPrice, item.subtotal].join('\t'));
+      lines.push([item.group, item.name, item.desc || '', item.qty, item.unit, item.unitPrice, item.subtotal, item.sellUnitPrice, item.sellSubtotal].join('\t'));
     });
     lines.push(['TOTAL', 'Total Investasi Fisik + IoT + Pasang', pkg.scale.plots, 'petak', pkg.bom.grandTotalPerPlot, pkg.bom.totalWithPipeAndInstall].join('\t'));
     lines.push('');

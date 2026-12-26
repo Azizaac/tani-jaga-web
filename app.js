@@ -98,6 +98,7 @@ function createState(scale = 'komunitas', sensorTier = 'medium', custom) {
     view: 'field',
     scale: plots.length === 1 ? 'mandiri' : 'komunitas',
     sensorTier: SENSOR_TIERS[sensorTier] ? sensorTier : 'medium',
+    priceMode: (custom && custom.priceMode) === 'cost' ? 'cost' : 'sell',
     custom: { plotSpecs, sponsorPipe, splitMode },
     activePlotId: plots.length > 1 ? 'sawah2' : 'sawah1',
     anonymized: false,
@@ -259,13 +260,19 @@ const els = {
   selectStage: $('select-stage'),
   selectSoil: $('select-soil'),
   toast: $('toast'),
+  rModePill: $('r-mode-pill'),
+  rTitle: $('r-title'),
   rSum: $('r-sum'),
+  rUpfrontLabel: $('r-upfront-label'),
   rUpfront: $('r-upfront'),
+  rMonthlyLabel: $('r-monthly-label'),
   rMonthly: $('r-monthly'),
   rPerplot: $('r-perplot'),
   rPipe: $('r-pipe'),
   rPipeLabel: $('r-pipe-label'),
+  r3yLabel: $('r-3y-label'),
   r3y: $('r-3y'),
+  bomModeLead: $('bom-mode-lead'),
   rIncluded: $('r-included'),
   rCompare: $('r-compare'),
   rSplitTitle: $('r-split-title'),
@@ -816,6 +823,8 @@ function renderPlotSpecEditor(pkg) {
 function renderPlan() {
   document.querySelectorAll('input[name="scale"]').forEach((r) => (r.checked = r.value === state.scale));
   document.querySelectorAll('input[name="tier"]').forEach((r) => (r.checked = r.value === state.sensorTier));
+  const isCostMode = state.priceMode === 'cost';
+  document.querySelectorAll('input[name="priceMode"]').forEach((r) => (r.checked = r.value === (isCostMode ? 'cost' : 'sell')));
 
   const pkg = calculatePackage(state.scale, state.sensorTier, state.custom);
   renderPlotSpecEditor(pkg);
@@ -823,64 +832,136 @@ function renderPlan() {
   // Petunjuk harga pada tiap pilihan
   ['mandiri', 'komunitas'].forEach((s) => {
     const p = calculatePackage(s, state.sensorTier);
-    $('hint-' + s).textContent = 'Langganan AI ±' + Copy.rupiah(p.beli.aiYearlyPerPlot) + ' per petak/tahun';
+    $('hint-' + s).textContent = isCostMode
+      ? 'OPEX AI/SIM ' + Copy.rupiah(p.beli.cashflow.annualOpex) + '/thn'
+      : 'Langganan AI ±' + Copy.rupiah(p.beli.aiYearlyPerPlot) + ' per petak/tahun';
   });
   ['medium', 'pro'].forEach((t) => {
     const p = calculatePackage(state.scale, t, state.custom);
-    $('hint-' + t).textContent = 'Modal alat ±' + Copy.rupiah(p.bom.iotCogsPerPlot) + ' per petak';
+    $('hint-' + t).textContent = isCostMode
+      ? 'Modal alat ' + Copy.rupiah(p.bom.iotCogsPerPlot) + '/petak'
+      : 'Harga jual alat ±' + Copy.rupiah(Math.round(p.beli.hardwarePrice / p.scale.plots)) + '/petak';
   });
 
-  // Ringkasan harga (100% Beli Putus +40% eceran + Langganan Agen AI Tahunan)
+  // Ringkasan harga (Mode Harga Jual Customer +40% vs Mode Harga Modal Kita / HPP)
   const b = pkg.beli;
   const n = pkg.scale.plots;
+  const totalHppWithWarranty = pkg.bom.totalIotCogs + pkg.bom.installCost + b.warrantyReserve;
+
+  if (els.rModePill) {
+    els.rModePill.textContent = isCostMode ? 'HARGA MODAL KITA (HPP · 0% DISKON)' : 'HARGA JUAL CUSTOMER (+40%)';
+    els.rModePill.classList.toggle('price-mode-pill--cost', isCostMode);
+  }
+  if (els.rTitle) {
+    els.rTitle.textContent = isCostMode ? 'Rincian modal kita (Finance)' : 'Perkiraan harga jual';
+  }
+  if (els.bomModeLead) {
+    els.bomModeLead.textContent = isCostMode
+      ? 'Mode MODAL KITA (HPP): menampilkan harga beli komponen eceran (0% diskon OEM) bersandingan dengan harga jual +40%.'
+      : 'Mode HARGA JUAL CUSTOMER: menampilkan harga jual satuan (+40% alat IoT, pipa & pasang at-cost) beserta fungsi tiap alat.';
+  }
+
   els.rSum.textContent =
     (n === 1
       ? 'Sawah sendiri · ' + pkg.plotSpecs[0].widthM + '×' + pkg.plotSpecs[0].lengthM + ' m'
       : 'Kelompok P3A · ' + n + ' petak · ' + pkg.scale.totalAreaM2.toLocaleString('id-ID') + ' m² (' + pkg.scale.pipeMeters + ' m pipa)') +
     ' · alat ' +
     TIER_PLAIN[state.sensorTier].toLowerCase();
-  els.rUpfront.textContent = Copy.rupiah(b.upfrontTotal);
-  els.rMonthly.textContent = Copy.rupiah(b.aiYearlyTotal);
-  els.rPerplot.textContent =
-    n > 1
-      ? 'Rata-rata ' + Copy.rupiah(b.aiYearlyPerPlot) + '/petak/tahun (setara ' + Copy.rupiah(b.aiMonthlyPerPlot) + '/bln · lunas awal thn ' + Copy.rupiah(b.aiYearlyPrepay) + ')'
-      : 'Setara ' + Copy.rupiah(b.aiMonthlyTotal) + '/bulan (lunas awal thn ' + Copy.rupiah(b.aiYearlyPrepay) + ')';
+
+  if (isCostMode) {
+    if (els.rUpfrontLabel) els.rUpfrontLabel.textContent = 'Total HPP (alat + pasang + garansi 5%)';
+    if (els.rMonthlyLabel) els.rMonthlyLabel.textContent = 'Modal OPEX AI/SIM tiap tahun';
+    els.rUpfront.textContent = Copy.rupiah(totalHppWithWarranty);
+    els.rMonthly.textContent = Copy.rupiah(b.cashflow.annualOpex);
+    els.rPerplot.textContent =
+      'Modal alat IoT ' +
+      Copy.rupiah(pkg.bom.totalIotCogs) +
+      ' + pasang ' +
+      Copy.rupiah(pkg.bom.installCost) +
+      ' + garansi 5% ' +
+      Copy.rupiah(b.warrantyReserve) +
+      ' · Untung kotor Thn 1: ' +
+      Copy.rupiah(b.cashflow.year1Net);
+  } else {
+    if (els.rUpfrontLabel) els.rUpfrontLabel.textContent = 'Beli alat & pasang (sekali)';
+    if (els.rMonthlyLabel) els.rMonthlyLabel.textContent = 'Langganan AI tiap tahun';
+    els.rUpfront.textContent = Copy.rupiah(b.upfrontTotal);
+    els.rMonthly.textContent = Copy.rupiah(b.aiYearlyTotal);
+    els.rPerplot.textContent =
+      n > 1
+        ? 'Rata-rata ' + Copy.rupiah(b.aiYearlyPerPlot) + '/petak/tahun (setara ' + Copy.rupiah(b.aiMonthlyPerPlot) + '/bln · lunas awal thn ' + Copy.rupiah(b.aiYearlyPrepay) + ')'
+        : 'Setara ' + Copy.rupiah(b.aiMonthlyTotal) + '/bulan (lunas awal thn ' + Copy.rupiah(b.aiYearlyPrepay) + ')';
+  }
 
   // Pembagian per petak / pemilik
   const sp = pkg.split;
-  els.rSplitTitle.textContent =
-    n === 1
+  els.rSplitTitle.textContent = isCostMode
+    ? 'Perbandingan Modal vs Harga Jual (per unit ini)'
+    : n === 1
       ? 'Rincian biaya pemilik' + (sp.sponsorPipe ? ' (pipa dibantu Desa/BUMDes)' : '')
       : 'Pembagian per pemilik (' + (sp.mode === 'proportional' ? 'sesuai luas sawah' : 'bagi rata') + ')';
 
-  els.rShareList.replaceChildren(
-    ...sp.perPlotShares.map((s) => {
-      const row = document.createElement('div');
-      row.className = 'share-item';
-      const left = document.createElement('div');
-      left.className = 'share-left';
-      const nameEl = document.createElement('strong');
-      nameEl.textContent = s.owner;
-      const dimEl = document.createElement('span');
-      dimEl.textContent = s.widthM + '×' + s.lengthM + ' m (' + s.areaM2.toLocaleString('id-ID') + ' m² · ' + s.sharePct + '%)';
-      left.append(nameEl, dimEl);
+  if (isCostMode) {
+    const compareRows = [
+      ['Modal alat IoT (HPP eceran)', 'Harga beli komponen marketplace', Copy.rupiah(pkg.bom.totalIotCogs), 'OEM -20%: ' + Copy.rupiah(pkg.bom.iotCogsWholesale)],
+      ['Harga jual alat + pasang (+40%)', 'Tagihan awal ke customer/BUMDes', Copy.rupiah(b.upfrontTotal), 'Margin alat: +' + Copy.rupiah(b.hardwarePrice - pkg.bom.totalIotCogs)],
+      ['Kontribusi bersih Tahun 1', 'Jual + AI Thn 1 - HPP - OPEX', Copy.rupiah(b.cashflow.year1Net), 'Thn 2+: ' + Copy.rupiah(b.cashflow.year2Net) + '/thn'],
+    ];
+    els.rShareList.replaceChildren(
+      ...compareRows.map(([title, sub, mainVal, subVal]) => {
+        const row = document.createElement('div');
+        row.className = 'share-item';
+        const left = document.createElement('div');
+        left.className = 'share-left';
+        const nameEl = document.createElement('strong');
+        nameEl.textContent = title;
+        const dimEl = document.createElement('span');
+        dimEl.textContent = sub;
+        left.append(nameEl, dimEl);
+        const right = document.createElement('div');
+        right.className = 'share-right';
+        const moEl = document.createElement('strong');
+        moEl.textContent = mainVal;
+        const upEl = document.createElement('span');
+        upEl.textContent = subVal;
+        right.append(moEl, upEl);
+        row.append(left, right);
+        return row;
+      })
+    );
+  } else {
+    els.rShareList.replaceChildren(
+      ...sp.perPlotShares.map((s) => {
+        const row = document.createElement('div');
+        row.className = 'share-item';
+        const left = document.createElement('div');
+        left.className = 'share-left';
+        const nameEl = document.createElement('strong');
+        nameEl.textContent = s.owner;
+        const dimEl = document.createElement('span');
+        dimEl.textContent = s.widthM + '×' + s.lengthM + ' m (' + s.areaM2.toLocaleString('id-ID') + ' m² · ' + s.sharePct + '%)';
+        left.append(nameEl, dimEl);
 
-      const right = document.createElement('div');
-      right.className = 'share-right';
-      const moEl = document.createElement('strong');
-      moEl.textContent = Copy.rupiah(s.beliYearly) + '/thn';
-      const upEl = document.createElement('span');
-      upEl.textContent = 'Alat ' + Copy.rupiah(s.beliUpfront);
-      right.append(moEl, upEl);
+        const right = document.createElement('div');
+        right.className = 'share-right';
+        const moEl = document.createElement('strong');
+        moEl.textContent = Copy.rupiah(s.beliYearly) + '/thn';
+        const upEl = document.createElement('span');
+        upEl.textContent = 'Alat ' + Copy.rupiah(s.beliUpfront);
+        right.append(moEl, upEl);
 
-      row.append(left, right);
-      return row;
-    })
-  );
+        row.append(left, right);
+        return row;
+      })
+    );
+  }
 
-  els.rPipeLabel.textContent = sp.sponsorPipe ? 'Pipa PVC (ditanggung Desa / BUMDes)' : 'Pipa PVC (sekali, milik sendiri)';
+  els.rPipeLabel.textContent = sp.sponsorPipe ? 'Pipa PVC (ditanggung Desa / BUMDes)' : 'Pipa PVC (aset lahan, di luar margin IoT)';
   els.rPipe.textContent = Copy.rupiah(pkg.bom.pipeCost);
-  els.r3y.textContent = Copy.rupiah(b.threeYearTotal);
+  if (els.r3yLabel) {
+    els.r3yLabel.textContent = isCostMode ? 'Total kontribusi bersih 3 tahun' : 'Total 3 tahun (alat + layanan)';
+  }
+  els.r3y.textContent = isCostMode ? Copy.rupiah(b.cashflow.threeYearNet) : Copy.rupiah(b.threeYearTotal);
 
   fillList(els.rIncluded, [
     'Alat sensor AWD, katup kuningan otomatis, dan panel surya jadi milik sendiri/BUMDes',
@@ -894,8 +975,11 @@ function renderPlan() {
     Copy.rupiah(b.aiYearlyPerPlot) +
     '/petak/tahun (cocok siklus APBDes).';
 
-  // Rincian BOM lengkap
-  const thead = '<thead><tr><th>Komponen &amp; Spesifikasi</th><th>Qty</th><th>Satuan</th><th>Subtotal</th></tr></thead>';
+  // Rincian BOM lengkap 1 per 1 dengan penjelasan fungsi + mode Modal vs Harga Jual
+  const colSpan = isCostMode ? 5 : 4;
+  const thead = isCostMode
+    ? '<thead><tr><th>Komponen &amp; Fungsi di Sawah</th><th>Qty</th><th>Modal Satuan</th><th>Subtotal Modal</th><th>Harga Jual (+40%)</th></tr></thead>'
+    : '<thead><tr><th>Komponen &amp; Fungsi di Sawah</th><th>Qty</th><th>Harga Jual Satuan</th><th>Subtotal Jual</th></tr></thead>';
   const body = document.createElement('tbody');
   let lastGroup = '';
   pkg.lineItems.forEach((item) => {
@@ -903,14 +987,30 @@ function renderPlan() {
       const grpTr = document.createElement('tr');
       grpTr.className = 'bom-group';
       const td = document.createElement('td');
-      td.colSpan = 4;
+      td.colSpan = colSpan;
       td.textContent = item.group;
       grpTr.appendChild(td);
       body.appendChild(grpTr);
       lastGroup = item.group;
     }
     const tr = document.createElement('tr');
-    [item.name, item.qty + ' ' + item.unit, Copy.rupiah(item.unitPrice), Copy.rupiah(item.subtotal)].forEach((v) => {
+    const nameTd = document.createElement('td');
+    const titleEl = document.createElement('div');
+    titleEl.className = 'bom-name';
+    titleEl.textContent = item.name;
+    nameTd.appendChild(titleEl);
+    if (item.desc) {
+      const descEl = document.createElement('div');
+      descEl.className = 'bom-desc';
+      descEl.textContent = item.desc;
+      nameTd.appendChild(descEl);
+    }
+    tr.appendChild(nameTd);
+
+    const cells = isCostMode
+      ? [item.qty + ' ' + item.unit, Copy.rupiah(item.unitPrice), Copy.rupiah(item.subtotal), Copy.rupiah(item.sellSubtotal)]
+      : [item.qty + ' ' + item.unit, Copy.rupiah(item.sellUnitPrice), Copy.rupiah(item.sellSubtotal)];
+    cells.forEach((v) => {
       const td = document.createElement('td');
       td.textContent = v;
       tr.appendChild(td);
@@ -918,11 +1018,21 @@ function renderPlan() {
     body.appendChild(tr);
   });
 
-  [
-    ['Subtotal Modal Perangkat IoT (COGS Ritel)', n + ' petak', Copy.rupiah(pkg.bom.iotCogsPerPlot) + '/ptk', Copy.rupiah(pkg.bom.totalIotCogs)],
-    ['Estimasi Grosir OEM (-20%, produksi massal)', n + ' petak', Copy.rupiah(Math.round(pkg.bom.iotCogsWholesale / n)) + '/ptk', Copy.rupiah(pkg.bom.iotCogsWholesale)],
-    ['TOTAL INVESTASI FISIK (IoT + Pipa + Pasang)', pkg.scale.totalAreaHa.toLocaleString('id-ID') + ' ha', Copy.rupiah(pkg.bom.grandTotalPerPlot) + '/ptk', Copy.rupiah(pkg.bom.totalWithPipeAndInstall)],
-  ].forEach((summaryRow) => {
+  const summaryRows = isCostMode
+    ? [
+        ['Subtotal Modal Perangkat IoT (HPP Eceran)', n + ' petak', Copy.rupiah(pkg.bom.iotCogsPerPlot) + '/ptk', Copy.rupiah(pkg.bom.totalIotCogs), Copy.rupiah(b.hardwarePrice)],
+        ['Cadangan Garansi 5% (dari HPP IoT)', '1 tahun', '5%', Copy.rupiah(b.warrantyReserve), 'Termasuk'],
+        ['TOTAL HPP TANIJAGA (IoT + Pasang + Garansi)', n + ' petak', Copy.rupiah(Math.round(totalHppWithWarranty / n)) + '/ptk', Copy.rupiah(totalHppWithWarranty), Copy.rupiah(b.upfrontTotal)],
+        ['Estimasi Grosir OEM (-20%, produksi massal)', n + ' petak', Copy.rupiah(Math.round(pkg.bom.iotCogsWholesale / n)) + '/ptk', Copy.rupiah(pkg.bom.iotCogsWholesale), 'Upside margin'],
+        ['TOTAL FISIK + PIPA LAHAN (IoT + Pipa + Pasang)', pkg.scale.totalAreaHa.toLocaleString('id-ID') + ' ha', Copy.rupiah(pkg.bom.grandTotalPerPlot) + '/ptk', Copy.rupiah(pkg.bom.totalWithPipeAndInstall), Copy.rupiah(b.upfrontTotal + pkg.bom.pipeCost)],
+      ]
+    : [
+        ['Subtotal Harga Jual Perangkat IoT (+40%)', n + ' petak', Copy.rupiah(Math.round(b.hardwarePrice / n)) + '/ptk', Copy.rupiah(b.hardwarePrice)],
+        ['TOTAL BELI ALAT & PASANG (ke TaniJaga)', n + ' petak', Copy.rupiah(Math.round(b.upfrontTotal / n)) + '/ptk', Copy.rupiah(b.upfrontTotal)],
+        ['TOTAL + PIPA PVC LAHAN (jika tanpa bantuan desa)', pkg.scale.totalAreaHa.toLocaleString('id-ID') + ' ha', Copy.rupiah(Math.round((b.upfrontTotal + pkg.bom.pipeCost) / n)) + '/ptk', Copy.rupiah(b.upfrontTotal + pkg.bom.pipeCost)],
+      ];
+
+  summaryRows.forEach((summaryRow) => {
     const tr = document.createElement('tr');
     summaryRow.forEach((v) => {
       const td = document.createElement('td');
@@ -1340,10 +1450,12 @@ els.btnLegend.addEventListener('click', () => {
 function loadPresetSpecs(presetKey) {
   stopTimer();
   const specs = (PRESET_SPECS[presetKey] || PRESET_SPECS.mixed).map((s) => ({ ...s }));
+  const prevPriceMode = state.priceMode;
   state = createState(specs.length === 1 ? 'mandiri' : 'komunitas', state.sensorTier, {
     plotSpecs: specs,
     sponsorPipe: state.custom.sponsorPipe,
     splitMode: state.custom.splitMode,
+    priceMode: prevPriceMode,
   });
   state.view = 'plan';
   render();
@@ -1393,6 +1505,13 @@ document.querySelectorAll('input[name="tier"]').forEach((r) =>
   r.addEventListener('change', () => {
     state.sensorTier = r.value;
     render();
+  })
+);
+
+document.querySelectorAll('input[name="priceMode"]').forEach((r) =>
+  r.addEventListener('change', () => {
+    state.priceMode = r.value === 'cost' ? 'cost' : 'sell';
+    renderPlan();
   })
 );
 
